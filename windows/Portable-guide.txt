@@ -6,8 +6,8 @@ resources folder alongside it. Your original installation can stay in place.
 Changes in 4.0
 
 The car is simulated with four tyres, springs, an engine and seven gears. It
-has much more grip, stronger brakes you can steer with, and drifts you hold
-with the accelerator. The game runs faster and the sun no longer hides the
+has much more grip, stronger brakes you can steer with, and drifts you start,
+catch and hold yourself. The game runs faster and the sun no longer hides the
 road. LAN races need 4.0 on every PC.
 
 Changes in 3.9
@@ -45,13 +45,14 @@ the screen as you accelerate. The setting is saved on this computer.
 Stopping and drifting
 
 S or Down is the strong brake. It stops the car from 100 km/h in about
-20 metres, and you can still steer. Space brakes the same way in a straight
-line. With the wheel turned it is the handbrake and swings the tail out.
+20 metres, and you can still steer. Space is the handbrake. It locks the
+rear wheels. Use it to throw the tail out, not to stop.
 
-To drift, turn in and pull the handbrake for a moment. Hold the steering key and the accelerator
-to keep sliding. More accelerator widens the slide, less tightens it. Let
-go of the steering key to straighten up, or press S to end it at once. A slide
-is quick in hairpins and slow in fast bends.
+You do the drifting. Hold the accelerator, steer into the corner and pull
+Space: a longer pull throws the tail out further. Let go of Space and steer
+the other way at once to catch it, or the car spins. Tap the countersteer key
+to hold the slide, and use the accelerator to keep it going. Straighten up by
+countersteering to the end, or press S.
 
 Keyboard sensitivity and turning radius
 

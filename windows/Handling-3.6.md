@@ -6,16 +6,17 @@ How the car drives, how the model works and what to change when you tune it. All
 
 - W or ↑ accelerates, A/D or ←/→ steer. Steering builds up while you hold the key. A tap is a nudge, more so at speed.
 - S or ↓ is the strong brake. Hold it after the car has stopped to reverse.
-- Space is the handbrake. With the wheel turned it locks the rear wheels and swings the tail out. Going straight it brakes like S.
+- Space is the handbrake. It locks the rear wheels, nothing more. To stop, use S: Space alone stops worse and can spin the car.
 - R resets, C changes the camera, P pauses. The pause screen has the sensitivity and turning radius sliders.
 
-**Starting a slide.** Turn in, pull the handbrake for a moment, then get on the throttle. Nothing else breaks the tail loose: braking, lifting and full throttle in a corner keep their grip.
+**Drifting is up to you.** The car never countersteers, holds an angle or saves a slide by itself.
 
-**Ending a slide.** Press S. Stability control eases the rear brakes and straightens the car in about half a second, whatever you do with the steering. It is off while Space swings the tail. Braking in a corner leaves more than 80% of the steering.
+1. **Throw it.** Throttle on, steer into the corner, then pull Space. The longer you pull, the further the tail goes: about 10 degrees for a tap, 25 for a third of a second, over 50 for half a second.
+2. **Catch it.** Let go of Space and steer the other way straight away. With your hands off the keys, the slide grows into a spin.
+3. **Hold it.** Tap the countersteer key instead of holding it. Too little and the tail keeps going, too much and the car snaps to the other side. More throttle keeps the rear loose and the speed up, lifting brings the grip back.
+4. **End it.** Countersteer until the car is straight, then let go. S also straightens it, as stability control does in a road car.
 
-**Holding it.** Keep the steering key and the throttle down. The throttle keeps most of your speed. Lifting tightens the slide and brings the rear grip back. Let go of the steering key and the car straightens within about a second. Steering the other way is quicker.
-
-**When to use it.** In hairpins a slide is faster than gripping. In ordinary 90 degree corners it is about even. In fast bends gripping is faster.
+**When to use it.** In tight hairpins a good slide is a little faster than gripping. In ordinary corners it is about even. In fast bends gripping is faster.
 
 ## Measured
 
@@ -27,7 +28,7 @@ How the car drives, how the model works and what to change when you tune it. All
 | Cornering at 50, 80, 120, 200, 260 km/h | 1.7, 2.0, 2.2, 2.9, 3.4 g (a road car does 1.0 to 1.5) |
 | Body roll at the limit, dive, squat | 1.9 to 3.1°, 2.0°, 1.3° |
 | Nose starts turning after a key press | about 0.06 s |
-| Slide held by the throttle at 60 to 210 km/h | about 31° |
+| Drivers with human reactions who can hold a drift by hand | 7 to 9 out of 10 |
 
 ## How it works
 
@@ -37,9 +38,9 @@ The simulation runs 480 times a second, whatever the display does. Each step:
 2. **Engine and gearbox** (`drivetrain.js`). The engine has a torque curve and revs of its own. A clutch and a seven speed automatic connect it to the rear wheels through a limited-slip differential. Traction control keeps the grip in a corner and lets go in a slide, so the throttle can hold it.
 3. **Brakes.** Part of the foot brake acts on the wheels, where ABS holds each one near its best slip. The larger part slows the car directly, so the tyres stay free to steer. The handbrake has no ABS.
 4. **Body** (`suspension.js`, `road.js`). The body sits on four springs and dampers with anti-roll bars. It rises, dives and rolls, and that decides how much load each tyre carries. Kerbs, the rough shoulder, small bumps and crests all push on it.
-5. **Steering** (`steering.js`). The angle is limited to what the tyres can use at that speed. In a slide the front wheels follow the direction of travel by themselves, as caster does on a real car.
+5. **Steering** (`steering.js`). The angle is limited to what the tyres can use at that speed. In a slide there is more room to steer against it, and only the driver does. While the tyres grip, the wheels centre themselves by 1 to 2 degrees.
 
-There is no drift mode. A slide is what happens when the rear tyres pass their peak. Two small helpers work on the car: one calms the nose when it turns faster than the car travels, one pushes back when the slide passes 34 degrees. Both work harder on the foot brake.
+There is no drift mode. A slide is what happens when the rear tyres pass their peak. One helper calms the nose when it turns faster than the car travels. It works harder in a slide, so there is time to react, and not at all while the handbrake is pulled.
 
 Keep the same version on all LAN machines.
 
@@ -53,7 +54,8 @@ Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 | Less slide | `tyre.rearGrip` up |
 | Slides from the throttle alone | `traction.slip` up to 0.1, `traction.slow` and `traction.fast` up to allow it at higher speed |
 | More slide when you lift | `traction.overrun` up, or `cgHeight` up |
-| Wider slides | `assist.easeFrom` and `assist.easeTo` up, `steering.caster` down a little |
+| Slides that are easier to hold | `assist.slideDamping` up. Down makes them wilder |
+| A stronger or softer catch | `steering.catch` up or down |
 | Faster slides | `slide.rearLoss` down, `slide.keep` up. In quick bends `tyre.hotLoss` down |
 | More grip everywhere | `tyre.frontGrip`, `tyre.rearGrip` and `steering.corner` up together, by the same share |
 | More grip only at speed | `tyre.speedGrip` up |

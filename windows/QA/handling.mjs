@@ -6,7 +6,7 @@ import {engineTorque} from '../resources/app/game/js/drivetrain.js'
 import {control} from '../resources/app/game/js/hand.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
 import * as T from '../resources/app/game/js/track.js'
-import {rig,pad,deg,HZ,LEVEL} from './driver.mjs'
+import {rig,pad,deg,HZ,LEVEL,driftPeople,holdDrift} from './driver.mjs'
 const between=(x,a,b,what)=>assert(x>=a&&x<=b,`${what}: ${x} is outside ${a} to ${b}`)
 const near=(a,b,tol,what)=>between(a,b-tol,b+tol,what)
 const g=C.gravity,sides=[['a','d',1],['d','a',-1]]
@@ -42,8 +42,8 @@ for(const [kmh,least,most] of [[100,17,22],[200,68,82],[300,145,175]]){
  const foot=stop(kmh,'s'),hand=stop(kmh,' ')
  between(foot.distance,least,most,`S from ${kmh}`);between(foot.dive,1,3,'dive')
  assert(foot.locked===0,'ABS must keep the front wheels turning')
- near(hand.distance,foot.distance,foot.distance*.12,'Space brakes like S on a straight')
- for(const {r} of [foot,hand])near(r.p.yaw,r.yaw,.05,'braking in a straight line')
+ assert(hand.distance>foot.distance*1.1,'the handbrake is the weaker brake')
+ near(foot.r.p.yaw,foot.r.yaw,.05,'braking in a straight line')
  console.log(`${kmh}-0: S ${foot.distance.toFixed(0)} m in ${foot.time.toFixed(1)} s, dive ${foot.dive.toFixed(1)} deg, Space ${hand.distance.toFixed(0)} m`)
 }
 {
@@ -114,11 +114,13 @@ for(const cause in starts)for(const kmh of [50,70,90,120,160,200]){
   let peak=0,drifting=0
   r.run(1.6,p=>{peak=Math.max(peak,-dir*r.slip());drifting+=p.drifting/HZ;marks.step(p)})
   if(cause==='handbrake'){
-   between(peak,20,42,`${cause} at ${kmh} km/h`)
+   between(peak,20,95,`${cause} at ${kmh} km/h`)
    assert(drifting>.3&&marks.count>3,`${cause} at ${kmh} km/h must count as a slide and leave marks`)
   }else between(peak,0,11,`${cause} at ${kmh} km/h`)
   return [peak,r.kmh()]
  })
+ if(cause==='handbrake')continue // left alone it spins, and no two spins are alike
+
  // The bumps in the road differ from left to right, so the two sides are close, not equal.
  near(ends[0][0],ends[1][0],3,`${cause} at ${kmh} km/h, left against right`);near(ends[0][1],ends[1][1],5,`${cause} at ${kmh} km/h, speed left against right`)
  if(kmh===90)console.log(`${cause} in a corner at ${kmh} km/h: ${ends[0][0].toFixed(0)} deg, still ${ends[0][1].toFixed(0)} km/h`)
@@ -130,35 +132,51 @@ for(const kmh of [100,150,250]){
  assert(share>.8,`braking at ${kmh} km/h leaves ${share} of the cornering`)
 }
 
-// ---- The driver controls the angle
-for(const kmh of [60,80,110])for(const [key,other,dir] of sides){
- const after=(change,seconds)=>{const r=starts.handbrake(kmh,key);r.run(.9);change(r);let over=0,turn=0;r.run(seconds,p=>{over=Math.max(over,dir*r.slip());turn=Math.max(turn,Math.abs(p.r)*deg)});return {angle:-dir*r.slip(),over,turn,r}}
- const gas=after(()=>{},1),lift=after(r=>r.up('w'),1),free=after(r=>r.up('w',key),1.2),counter=after(r=>{r.up(key);r.down(other)},.5)
- between(gas.angle,15,40,`slide held by the throttle at ${kmh}`)
- assert(lift.angle<gas.angle-2,`lifting must lower the angle at ${kmh}: ${lift.angle} against ${gas.angle}`)
- assert(Math.abs(free.angle)<4&&free.over<3,`letting go must straighten the car at ${kmh}: ${free.angle}, ${free.over}`)
- assert(Math.abs(counter.angle)<11&&counter.over<11,`countersteer must catch the slide at ${kmh}: ${counter.angle}`)
- assert(gas.r.kmh()>kmh*.75,'a slide keeps its speed')
- if(dir>0)console.log(`${kmh} km/h slide: throttle ${gas.angle.toFixed(0)} deg, lift ${lift.angle.toFixed(0)}, keys released ${free.angle.toFixed(0)}, countersteer ${counter.angle.toFixed(0)}`)
+// ---- The drift is the driver's. The car never countersteers, holds an angle or ends a slide by itself.
+const thrown=(kmh,key,pull=.3)=>{const r=rig(kmh);r.down('w',key);r.run(.3);r.down(' ');r.run(pull);r.up(' ');return r}
+for(const kmh of [70,110,160])for(const [key,other,dir] of sides){
+ const angle=r=>-dir*r.slip()
+ // A longer pull throws the tail out further.
+ const pulls=[.15,.3,.5].map(pull=>{const r=thrown(kmh,key,pull);let most=0;r.run(.25,()=>{most=Math.max(most,angle(r))});return most})
+ assert(pulls[1]>pulls[0]+5&&pulls[2]>pulls[1]+10,`length of the pull at ${kmh}: ${pulls}`)
+ between(pulls[1],16,36,`a normal pull at ${kmh}`)
+
+ // Hands off: the wheels point straight ahead and the slide keeps growing.
+ const free=thrown(kmh,key);free.up(key);free.run(.25)
+ const start=angle(free);assert(start>14)
+ near(free.p.steer,0,.01,'the wheels steer by themselves')
+ free.run(1.2);assert(angle(free)>start+15,`hands off at ${kmh} must go towards a spin: ${start} to ${angle(free)}`)
+
+ // Steering into it makes it worse, countersteering catches it, and too much swings past.
+ const into=thrown(kmh,key);into.run(1.4);assert(angle(into)>start+10)
+ const caught=thrown(kmh,key);caught.up(key);caught.down(other);caught.run(.3)
+ assert(caught.p.steer*dir<-.1,'the front wheels must follow the countersteer')
+ let over=0;caught.run(1,()=>{over=Math.max(over,-angle(caught))})
+ assert(Math.abs(angle(caught))<25&&over>1,`countersteer at ${kmh}: ${angle(caught)}, past the middle ${over}`)
+ if(dir>0)console.log(`${kmh} km/h: pulls of 0.15, 0.3 and 0.5 s give ${pulls.map(x=>x.toFixed(0)).join(', ')} deg, hands off ${angle(free).toFixed(0)}, countersteered ${angle(caught).toFixed(0)}`)
+}
+// People can hold it: sixty drivers with human reactions and different habits.
+for(const kmh of [60,90,130,170]){
+ const people=driftPeople(60).map(person=>holdDrift(kmh,person)),able=people.filter(held=>held>2).length/60
+ assert(able>.6,`only ${able*100}% can hold a drift at ${kmh} km/h`)
+ console.log(`${(able*100).toFixed(0)}% of the drivers hold a drift for over 2 s from ${kmh} km/h`)
 }
 // The foot brake ends a slide whatever the hands do, and the handbrake still holds one.
 // At walking pace full lock alone makes an angle, so that does not count.
 for(const kmh of [70,110,160,210])for(const [key,other,dir] of sides){
- const braked=(change,seconds=.8)=>{const r=starts.handbrake(kmh,key);r.run(.4);assert(-dir*r.slip()>25);change(r);r.down('s');r.run(seconds);let swing=0;r.run(.6,()=>{if(r.kmh()>25)swing=Math.max(swing,Math.abs(r.slip()))});return swing}
+ const braked=(change,seconds=.8)=>{const r=starts.handbrake(kmh,key);r.run(.4);assert(-dir*r.slip()>15);change(r);r.down('s');r.run(seconds);let swing=0;r.run(.6,()=>{if(r.kmh()>25)swing=Math.max(swing,Math.abs(r.slip()))});return swing}
  for(const [hands,change] of [['held',()=>{}],['released',r=>r.up(key)],['countersteering',r=>{r.up(key);r.down(other)}]])
-  between(braked(change),0,9,`braking out of a slide from ${kmh} km/h, steering ${hands}`)
- {const r=starts.handbrake(kmh,key);r.run(.4);r.up('w',key);r.down(' ');r.run(1);assert(Math.abs(r.slip())<9,`Space with the steering released must straighten the car from ${kmh} km/h: ${r.slip()}`)}
- between(braked(r=>r.down(' '),.2),25,50,`handbrake and brake together from ${kmh} km/h`)
+  between(braked(change),0,10,`braking out of a slide from ${kmh} km/h, steering ${hands}`)
+ between(braked(r=>r.down(' '),.2),25,100,`handbrake and brake together from ${kmh} km/h`)
 }
 for(const kmh of [90,120,160,210]){
  const r=turnIn(kmh,'a');r.down('s');let most=0;r.run(1.5,()=>{if(r.kmh()>25)most=Math.max(most,Math.abs(r.slip()))})
  assert(most<9,`braking in a corner from ${kmh} km/h slides ${most}`)
 }
-// No spins: whole seconds of clumsy but plausible key use.
+// Without the handbrake nothing spins: whole seconds of clumsy but plausible key use.
 for(const kmh of [60,100,150,220])for(const [key,other] of sides)for(const script of [
  r=>{r.down('w',key);r.run(1);r.up(key);r.down(other);r.run(.7);r.up(other);r.down(key);r.run(.7);r.up(key)},
  r=>{r.down(key,'s');r.run(1.2);r.up('s')},
- r=>{r.down('w',key,' ');r.run(.5);r.up(' ');r.run(1.5);r.up(key);r.down(other);r.run(.6);r.up(other)},
  r=>{r.down('w',key);r.run(3)}
 ]){
  const r=rig(kmh);let most=0

@@ -6,7 +6,6 @@ const bindings = {KeyA:'a',KeyD:'d',KeyW:'w',KeyS:'s',Space:' ',ArrowUp:'arrowup
 export const keyName = e => bindings[e.code] || (/^space(bar)?$/i.test(e.key) ? ' ' : e.key.toLowerCase());
 
 const STEER_KEYS=['a','d','arrowleft','arrowright'];
-const STRAIGHT_BRAKE_FROM=3; // m/s, below it Space holds the car still
 
 export class DriverInput {
   constructor(){
@@ -43,14 +42,12 @@ export class DriverInput {
   sample(dt,p,level,radius,alt=null){
     const active=k=>this.held.has(k)||this.taps.has(k);
     const up=active('w')||active('arrowup'),down=active('s')||active('arrowdown');
-    const space=active(' '),steer=this.steering(dt);
+    const handbrake=active(' ')||!!alt?.handbrake;
+    const steer=this.steering(dt);
     this.taps.clear();
 
     const keyboard=up||down||steer!==null||!alt;
-    // Space only swings the tail while the wheel is turned. Going straight it is a brake like S.
-    const straight=keyboard&&space&&p.u>STRAIGHT_BRAKE_FROM&&Math.abs(p.wheel)<.5;
-    const handbrake=space&&!straight||!!alt?.handbrake;
-    const c=keyboard?{src:'keys',steer:steer??0,gas:+(up&&!down&&!straight),brake:+(down||straight)}:{...alt};
+    const c=keyboard?{src:'keys',steer:steer??0,gas:+(up&&!down),brake:+down}:{...alt};
     c.level=keyboard?level:100;
     c.radius=radius;
     c.handbrake=handbrake;

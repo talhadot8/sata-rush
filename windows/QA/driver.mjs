@@ -132,3 +132,30 @@ export class SlideDriver extends GripDriver{
   r.key('w',leaving?angle<o.leave:angle<o.angle&&pace<allowed*o.pace)
  }
 }
+
+// People who drift by hand. They see the slide late, guess where it is going and tap the countersteer.
+export function driftPeople(count,seed=5){
+ const between=(a,b)=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return a+(b-a)*seed/4294967296}
+ return Array.from({length:count},()=>({aim:between(18,35),look:between(.1,.45),dead:between(3,9),late:between(.15,.25),pull:between(.15,.4),lift:between(8,25)}))
+}
+// Seconds out of 3.5 that the slide stays between 12 and 60 degrees. A spin counts as a second at most.
+export function holdDrift(kmh,{aim,look,dead,late,pull,lift}){
+ const r=rig(kmh),seen=[]
+ let side=-1,changed=-1,held=0,spun=false
+ r.down('w','a');r.run(.3);r.down(' ');r.run(pull);r.up(' ')
+ r.run(3.5,p=>{
+  seen.push([-r.slip(),(p.r-p.travelTurn)*deg])
+  const [angle,growing]=seen.length>late*HZ?seen.shift():seen[0]
+  const error=angle+growing*look-aim,wanted=error>dead?1:error<-dead?-1:0
+  if(wanted!==side&&r.time-changed>SHORTEST_PRESS){
+   side=wanted
+   changed=r.time
+   r.key('d',side>0)
+   r.key('a',side<0)
+  }
+  r.key('w',angle<aim+lift)
+  if(-r.slip()>12&&-r.slip()<60)held+=1/HZ
+  if(Math.abs(r.slip())>80&&r.kmh()>15)spun=true
+ })
+ return spun?Math.min(held,1):held
+}
