@@ -159,8 +159,8 @@ export function addNearTrees(site) {
 
 const cardUv = kind => [kind / 3, (kind + 1) / 3];
 
-function addTreeShadows({ kit, batch }, trees) {
-  const shadows = batch('tree shadows', new T.MeshBasicMaterial({ map: kit.cards, alphaTest: .45, side: T.DoubleSide }), { casts: true, receives: false, shadowOnly: true });
+function addTreeShadows({ kit, shadows }, trees) {
+  const shade = new T.MeshBasicMaterial({ map: kit.cards, alphaTest: .45, side: T.DoubleSide });
   const toSun = Math.atan2(SUN.x, SUN.z), forward = .4;
 
   const cards = KINDS.map((_, kind) => {
@@ -168,7 +168,7 @@ function addTreeShadows({ kit, batch }, trees) {
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) ? right : left);
     return card;
   });
-  for (const { x, y, z, kind, size } of trees) shadows.put(cards[kind], { matrix: placed({ x: x + Math.sin(toSun) * forward, y, z: z + Math.cos(toSun) * forward }, toSun, size) });
+  for (const { x, y, z, kind, size } of trees) shadows.cast('tree shadows', shade, cards[kind], placed({ x: x + Math.sin(toSun) * forward, y, z: z + Math.cos(toSun) * forward }, toSun, size));
 }
 
 function plantForest(site) {

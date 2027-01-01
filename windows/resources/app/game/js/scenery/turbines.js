@@ -4,7 +4,7 @@ import { groundAt } from './ground.js';
 import { painted } from './paint.js';
 import { join, placed } from './shapes.js';
 
-export function addTurbines({ M, scene, decor }) {
+export function addTurbines({ M, scene, paint }) {
   const spots = M.turbines || [];
   if (!spots.length) return () => {};
 
@@ -14,7 +14,7 @@ export function addTurbines({ M, scene, decor }) {
 
   const hubs = spots.map(([x, z]) => {
     const foot = placed({ x, y: Math.max(-1, groundAt(x, z)), z }, Math.atan2(-x, -z));
-    decor.put(painted(new T.CylinderGeometry(1, 2, 62, 8, 1, true).translate(0, 31, 0).applyMatrix4(foot), 0xdfe2ea, .5));
+    paint.put(painted(new T.CylinderGeometry(1, 2, 62, 8, 1, true).translate(0, 31, 0).applyMatrix4(foot), 0xdfe2ea, .5));
     return foot.multiply(new T.Matrix4().makeTranslation(0, 62, 2.4));
   });
   const angles = spots.map((_, i) => i), turn = new T.Matrix4();

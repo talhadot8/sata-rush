@@ -82,7 +82,7 @@ function kerbPiece(from, to, profile, colors) {
 
 const KERB = [[6.95, .01], [7.25, .05], [8.2, .07], [8.3, -.02]];
 
-export function addKerbs({ M, decor }) {
+export function addKerbs({ M, paint }) {
   const sides = [KERB, KERB.map(([lateral, rise]) => [-lateral, rise]).reverse()];
   let start = -1;
 
@@ -92,7 +92,7 @@ export function addKerbs({ M, decor }) {
     if (inCorner || start < 0) continue;
 
     if (i - start > 6) {
-      for (let from = start; from < i; from += LONG) for (const side of sides) decor.put(kerbPiece(from, Math.min(i, from + LONG), side, M.kerb));
+      for (let from = start; from < i; from += LONG) for (const side of sides) paint.put(kerbPiece(from, Math.min(i, from + LONG), side, M.kerb));
     }
     start = -1;
   }
@@ -142,7 +142,7 @@ function postAt(s, side) {
 }
 
 // Lamps: pole, arm, bright head, halo and a pool of light on the road.
-export function addLamps({ M, scene, along, paint, decor, light }) {
+export function addLamps({ M, scene, along, paint, light, castSolid }) {
   if (!M.lamps) return;
 
   const metal = geometry => painted(geometry, 0x3a3e46, .5, .7), lamps = [];
@@ -150,8 +150,10 @@ export function addLamps({ M, scene, along, paint, decor, light }) {
   for (let k = 0, s = 20; s < TR.LEN - 10; s += M.city ? 34 : 52, k++) lamps.push({ s, side: k % 2 ? 1 : -1 });
 
   for (const group of byStretch(lamps, 130)) {
-    paint.put(stamp(pole, group.map(({ s, side }) => along(s, 13 * side, 4.4))));
-    decor.put(stamp(arm, group.map(({ s, side }) => along(s, 11.4 * side, 8.75))));
+    const poles = stamp(pole, group.map(({ s, side }) => along(s, 13 * side, 4.4)));
+    paint.put(poles);
+    castSolid(poles);
+    paint.put(stamp(arm, group.map(({ s, side }) => along(s, 11.4 * side, 8.75))));
     light.put(stamp(head, group.map(({ s, side }) => along(s, 9.8 * side, 8.66))));
   }
 

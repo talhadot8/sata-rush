@@ -17,7 +17,8 @@ export function addSea({ M, scene, maxAniso, paint, light }) {
 
   const foot = [560, -1, M.sea + 60], red = 0xb3221c, bands = [];
   for (let i = 0; i < 6; i++) bands.push(painted(new T.CylinderGeometry(3 - i * .25 - .25, 3 - i * .25, 5, 16, 1, true).translate(0, 2.5 + i * 5, 0), i % 2 ? red : 0xeef0f2, .5));
-  paint.put(join([...bands, painted(new T.ConeGeometry(2, 1.8, 14).translate(0, 33, 0), red, .5)]).translate(...foot));
+  const tower = join([...bands, painted(new T.ConeGeometry(2, 1.8, 14).translate(0, 33, 0), red, .5)]).translate(...foot);
+  paint.put(tower);
   light.put(lit(new T.CylinderGeometry(1.2, 1.2, 2.4, 14).translate(0, 31, 0), [4, 3.6, 2.4]).translate(...foot));
   return t => waves.offset.set(t * .012, t * .02);
 }

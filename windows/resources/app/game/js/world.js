@@ -13,6 +13,7 @@ import { paintMaterial } from './scenery/paint.js';
 import { addBarrier, addGravel, addGround, addKerbs, addLamps, addRoad } from './scenery/roadside.js';
 import { addCacti, addPalms, addRocks } from './scenery/scatter.js';
 import { placed } from './scenery/shapes.js';
+import { Shadows } from './scenery/shadows.js';
 import { addForest, addNearTrees } from './scenery/trees.js';
 import { addTufts, updateTufts } from './scenery/tufts.js';
 import { addTurbines } from './scenery/turbines.js';
@@ -20,14 +21,14 @@ import { addSea, addSnowfall } from './scenery/weather.js';
 
 // Picture levels, best first. reach scales every distance at which something gets simpler, tufts is the share of the
 // grass, shadows names the batches that may cast them ('all', or a list).
-const TREES_AND_THINGS = ['tree shadows', 'palms', 'paint'];
+const NO_BARRIER = ['tree shadows', 'palm shadows', 'solid shadows'];
 const DETAIL = [
   { reach: 1, tufts: 1, shadows: 'all' },
   { reach: .85, tufts: .75, shadows: 'all' },
   { reach: .7, tufts: .5, shadows: 'all' },
-  { reach: .55, tufts: .4, shadows: TREES_AND_THINGS },
-  { reach: .42, tufts: 0, shadows: TREES_AND_THINGS },
-  { reach: .3, tufts: 0, shadows: ['tree shadows'] },
+  { reach: .55, tufts: .4, shadows: NO_BARRIER },
+  { reach: .42, tufts: 0, shadows: NO_BARRIER },
+  { reach: .3, tufts: 0, shadows: ['tree shadows', 'palm shadows'] },
 ];
 
 function makeSun(M) {
@@ -59,12 +60,13 @@ function openSite(M, kit, scene) {
     return lap < 330 || lap > TR.LEN - 220;
   };
 
-  const paint = paintMaterial();
+  const shadows = new Shadows(batch), solid = new T.MeshBasicMaterial();
   return {
     M, kit, scene, batches, batch, along, straight, R: TX.rng(77), maxAniso: kit.maxAniso,
-    paint: batch('paint', paint, { casts: true }),
-    decor: batch('decor', paint),
+    paint: batch('paint', paintMaterial()),
     light: batch('light', new T.MeshBasicMaterial({ vertexColors: true }), { receives: false, reflected: true }),
+    shadows,
+    castSolid: (shape, matrix) => shadows.cast('solid shadows', solid, shape, matrix),
   };
 }
 
@@ -122,8 +124,12 @@ export function buildWorld(M, kit) {
   if (M.snow) moving.push(addSnowfall(site));
 
   // 3. Hand the batches to the scene
+  site.shadows.build();
   for (const batch of batches) batch.build(scene);
   freeze(scene, [sun, sun.target]);
+
+  const placedMeshes = batches.map(batch => batch.mesh).filter(mesh => mesh?.chooseDrawn);
+  scene.onBeforeRender = (renderer, _, camera) => { for (const mesh of placedMeshes) mesh.chooseDrawn(renderer, camera); };
 
   let detail = DETAIL[0];
   const setDetail = level => {

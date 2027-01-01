@@ -6,6 +6,7 @@ import { foliage, rankOf, thinned } from './foliage.js';
 import { fbm, groundAt } from './ground.js';
 import { painted } from './paint.js';
 import { join, placed } from './shapes.js';
+import { nearRoad } from './shadows.js';
 
 // Spots between two distances from the road, or anywhere past the first one when there is no second.
 function spots({ R, straight }, count, [from, to], accepts = () => true) {
@@ -52,7 +53,7 @@ function rock(seed, detail) {
 }
 
 export function addRocks(site) {
-  const { M, R, paint } = site, aboveWater = (x, z, y) => y > .5;
+  const { M, R, paint, castSolid } = site, aboveWater = (x, z, y) => y > .5;
   if (!M.rocks) return;
 
   for (let k = 0; k < 3; k++) {
@@ -61,7 +62,9 @@ export function addRocks(site) {
     for (const spot of [...spots(site, M.rocks / 4, [15, 34], aboveWater), ...spots(site, M.rocks / 6, [40], aboveWater)]) {
       const size = spot.away > 50 ? 1.5 + R() ** 2 * 7 : .35 + R() ** 2 * 1.7, scale = [size * (.8 + R() * .6), size, size * (.8 + R() * .6)];
       settle(spot, .1 * size, .75);
-      paint.put([{ shape: fine, until: 40 + 45 * size }, { shape: rough, until: 110 + 110 * size }, { shape: block, until: Infinity }], { ...spot, matrix: placed(spot, spot.yaw, scale) });
+      const matrix = placed(spot, spot.yaw, scale);
+      paint.put([{ shape: fine, until: 40 + 45 * size }, { shape: rough, until: 110 + 110 * size }, { shape: block, until: Infinity }], { ...spot, matrix });
+      if (nearRoad(spot.away)) castSolid(rough, matrix);
     }
   }
 }
@@ -74,14 +77,16 @@ function cactus(caps, sides) {
 }
 
 export function addCacti(site) {
-  const { M, R, paint } = site;
+  const { M, R, paint, castSolid } = site;
   if (M.trees !== 'cactus') return;
 
   const look = [{ shape: cactus(3, 8), until: 35 }, { shape: cactus(1, 6), until: 90 }, { shape: cactus(1, 3), until: Infinity }];
   for (const spot of [...spots(site, 110, [15, 36]), ...spots(site, 200, [36], (x, z, y) => y < 40)]) {
     const size = .6 + R() * .8;
     settle(spot, .5, .95);
-    paint.put(look, { ...spot, matrix: placed(spot, spot.yaw, size), color: new T.Color().setHSL(.24 + R() * .05, .28, .2 + R() * .1) });
+    const matrix = placed(spot, spot.yaw, size);
+    if (nearRoad(spot.away)) castSolid(look[1].shape, matrix);
+    paint.put(look, { ...spot, matrix, color: new T.Color().setHSL(.24 + R() * .05, .28, .2 + R() * .1) });
   }
 }
 
@@ -141,19 +146,33 @@ function palmLevels(seed) {
   return thinned(fronds, 3, FULL_PALM, (shape, level) => join([trunks[Math.min(level, 2)], shape]));
 }
 
+// A thinned plant with its leaves as large as the shader draws them.
+function grown({ shape, share }) {
+  const { position, leaf } = shape.attributes, wide = position.clone(), size = share ** -.5;
+  for (let i = 0; i < leaf.count; i++) {
+    if (leaf.getW(i) < 0) continue;
+    for (let k = 0; k < 3; k++) wide.setComponent(i, k, leaf.getComponent(i, k) + (position.getComponent(i, k) - leaf.getComponent(i, k)) * size);
+  }
+
+  return new T.BufferGeometry().setAttribute('position', wide).setIndex(shape.index);
+}
+
 export function addPalms(site) {
-  const { M, R, batch } = site;
+  const { M, R, batch, shadows } = site;
   if (M.trees !== 'palm') return;
 
-  const palms = batch('palms', foliage(new T.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: T.DoubleSide }), FULL_PALM), { casts: true });
+  const palms = batch('palms', foliage(new T.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: T.DoubleSide }), FULL_PALM));
+  const shade = new T.MeshBasicMaterial({ side: T.DoubleSide });
   const inGrove = (x, z, y) => y > .8 && y < 26 && fbm(x * .16, z * .16) > .42;
 
   for (let k = 0; k < 3; k++) {
-    const look = palmLevels(k + 3);
+    const look = palmLevels(k + 3), crown = grown(look[1]);
     for (const spot of [...spots(site, 75, [14, 30], (x, z, y) => y > .8), ...spots(site, 130, [32], inGrove)]) {
       const size = 1 + R() * .6;
       settle(spot, .3, .9);
-      palms.put(look, { ...spot, matrix: placed(spot, spot.yaw, size) });
+      const matrix = placed(spot, spot.yaw, size);
+      palms.put(look, { ...spot, matrix });
+      if (nearRoad(spot.away)) shadows.cast('palm shadows', shade, crown, matrix);
     }
   }
 }

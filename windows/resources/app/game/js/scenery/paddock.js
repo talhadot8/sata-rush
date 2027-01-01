@@ -12,7 +12,7 @@ const dark = geometry => painted(geometry, 0x22262d, .45, .6);
 const seat = geometry => painted(geometry, 0x474d58, .85);
 
 export function addPaddock(site) {
-  const { M, paint, light, scene } = site, start = placed(TR.at(0, 0), TR.yawAt(0)), standSide = M.flip ? 1 : -1;
+  const { M, paint, light, scene, castSolid } = site, start = placed(TR.at(0, 0), TR.yawAt(0)), standSide = M.flip ? 1 : -1;
   const solid = [], bright = [];
   const block = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z).applyMatrix4(start);
 
@@ -34,7 +34,9 @@ export function addPaddock(site) {
     }
   }
 
-  paint.put(join(solid));
+  const building = join(solid);
+  paint.put(building);
+  castSolid(building);
   light.put(join(bright));
   addLineAndSign(scene, M, start);
   addCrowd(site, start, standSide);
@@ -60,7 +62,7 @@ const FIGURES = [
 ];
 const SECTION = 20; // seats of each row in one section
 
-function addCrowd({ R, decor }, start, standSide) {
+function addCrowd({ R, paint }, start, standSide) {
   const sections = new Map(), toTrack = TR.yawAt(0) - standSide * Math.PI / 2;
 
   for (let r = 0; r < ROWS; r++) {
@@ -74,7 +76,7 @@ function addCrowd({ R, decor }, start, standSide) {
     }
   }
 
-  for (const people of sections.values()) decor.put(FIGURES.map(figure => ({ shape: crowdOf(people, figure, toTrack), until: figure.until })));
+  for (const people of sections.values()) paint.put(FIGURES.map(figure => ({ shape: crowdOf(people, figure, toTrack), until: figure.until })));
 }
 
 function crowdOf(people, { body, head, flat }, toTrack) {

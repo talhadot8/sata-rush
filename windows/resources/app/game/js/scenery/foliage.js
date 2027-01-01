@@ -51,6 +51,6 @@ export function thinned(leaves, perLeaf, full, withTrunk = geometry => geometry)
     const index = [];
     kept.forEach((from, to) => { for (let i = 0; i < perIndex; i++) index.push(leaves.index.getX(from * perIndex + i) + (to - from) * perLeaf); });
     shape.setIndex(index);
-    return { shape: withTrunk(shape, level), until: until[level] };
+    return { shape: withTrunk(shape, level), until: until[level], share };
   });
 }
