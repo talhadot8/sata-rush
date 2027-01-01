@@ -34,7 +34,7 @@ let world; const mir = mirror(renderer);
 const Q = [[2, 1, 1, 2, 4096, 1], [1.5, 1, 1, 1, 2048, .75], [1.15, 1, 1, 0, 2048, .5], [.9, 1, 0, 0, 2048, .4], [.75, 0, 0, 0, 1024, 0], [.58, 0, 0, 0, 1024, 0]];
 let gfx = store.get('gfx', 'auto'), quality = 0;
 const startLevel = () => gfx === 'fast' ? 3 : gfx === 'best' ? 0 : clamp((store.get('level', 0) | 0) - 1, 0, Q.length - 1); // automatic: try one better than last time
-function setQuality(n) { quality = n; resize(); post.detail = Q[n][2]; if (world) { const s = world.sun.shadow; if (s.mapSize.x !== Q[n][4]) { s.mapSize.set(Q[n][4], Q[n][4]); s.map?.dispose(); s.map = null; } for (const m of world.tufts) m.count = Math.max(1, Math.round(m.instanceMatrix.count * Q[n][5])); } }
+function setQuality(n) { quality = n; resize(); post.detail = Q[n][2]; if (world) { const s = world.sun.shadow; if (s.mapSize.x !== Q[n][4]) { s.mapSize.set(Q[n][4], Q[n][4]); s.map?.dispose(); s.map = null; } for (const m of world.tufts) m.count = Math.max(1, Math.round(m.instanceMatrix.count * Q[n][5])); world.setDetail?.(quality); } }
 function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, Q[quality][0]); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); post.comp.setPixelRatio(pr); post.comp.setSize(w, h); post.bloom.enabled = true; camera.aspect = w / h; camera.updateProjectionMatrix(); post.u.asp.value = w / h; }
 addEventListener('resize', resize);
 
