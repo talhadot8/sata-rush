@@ -89,6 +89,12 @@ formula:{name:'F2 single-seater',paint:0x8491a8,drive:{
 - When you change `mass`, change `inertia`, `pitchInertia`, `rollInertia` and the springs by about the same share.
 - `hz`, `substeps` and `rivals` belong to the game, `radius` to the slider on the pause screen. The computer's cars always drive on the shared values.
 
+**To add a car,** put its model in `resources/app/game/assets` and add one line to `cars.js`: `comet:{name:'Comet',model:'car-comet'},`. Name its author in `index.html` and in `assets/car-models-LICENSE.txt`. The model is a binary glTF file (GLB) inside a text file: `{"format":"glb","base64":"..."}`.
+
+- Metres, nose towards +Z, left side towards +X, tyres on y = 0, wheels near z = 1.485 and -1.315. Keep it below 70,000 triangles and 2 MB, without textures.
+- Objects: `body`, `wheelFL`, `wheelFR`, `wheelRL` and `wheelRR`, and if you like `hubFL` to `hubRR` for parts that steer but do not spin. Wheels and hubs have their origin in the middle of the wheel and stand in their place.
+- The materials `Body` and `Paint 2` take the two paint colours. `Glass` and `Tireside` also come from `car.js`. Any other material keeps its own colour. Give it the extra `{"light":"brake"}` or `{"light":"head"}` and it lights up.
+
 Track grip: Glacier Ring 0.84, Harbour Lights 0.94, Frostwood 0.87, others 1. Off the road it is multiplied by 0.6.
 
 ## Chase camera

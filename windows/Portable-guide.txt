@@ -87,7 +87,7 @@ Use Back to setup for a rematch once everyone has finished. Keep the host
 running. Online room codes are a separate two-player option.
 In a solo race the original staggered starting grid is unchanged.
 
-All four player models have equal acceleration, grip and top speed.
+All player models have equal acceleration, grip and top speed.
 Computer drivers have 93.1 to 95.5 percent of player pace. They follow
 a planned cornering line and do not get a catch-up boost.
 

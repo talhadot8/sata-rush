@@ -25,10 +25,10 @@ function look(m, joint) {
 }
 
 // Appends every mesh under root. Joints: 0 the body, 1 to 4 a steered hub, 5 to 8 a spinning wheel.
-function append(out, root, joint) {
+function append(out, root, joint, hubs) {
   root.updateMatrixWorld(true);
   const p = new T.Vector3(), n = new T.Vector3(), turn = new T.Matrix3();
-  const hub = joint ? HUBS[(joint - 1) % 4] : [0, 0, 0];
+  const hub = joint ? hubs[(joint - 1) % 4] : [0, 0, 0];
 
   root.traverse(mesh => {
     if (!mesh.isMesh) return;
@@ -88,9 +88,9 @@ function addBacks(indices, out, backs) {
 }
 
 // parts: [root, joint] pairs. errors: [metres, normal change] for each detail level. The last level draws its glass as solid when `mergeGlass`.
-export function bakeCar(parts, { errors, mergeGlass, casterError }) {
+export function bakeCar({ parts, hubs }, { errors, mergeGlass, casterError }) {
   const out = { position: [], placed: [], normal: [], uv: [], rig: [], tone: [], finish: [], beam: [], twoSided: [], solid: [], glass: [] };
-  for (const [root, joint] of parts) append(out, root, joint);
+  for (const [root, joint] of parts) append(out, root, joint, hubs);
 
   const placed = new Float32Array(out.placed), normals = new Float32Array(out.normal), backs = new Map();
   const reduce = (triangles, limits) => simplify(triangles, placed, normals, ...limits);

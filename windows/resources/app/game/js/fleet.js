@@ -5,7 +5,7 @@ import { wheelAngle } from './physics.js';
 import { addLight } from './post.js';
 import { bakeCar } from './carmesh.js';
 import { carPaint, carShadow, TABLE, MAX_CARS, ROWS } from './carpaint.js';
-import { carParts } from './garage.js';
+import { carParts, readModel } from './garage.js';
 import { CARS, carSetup, DEFAULT_CAR } from './cars.js';
 import { PAINTS } from './car.js';
 const FAR = 900, CLOSE = 25; // metres: beyond FAR a car is under two pixels; within CLOSE its shadow may be in view when it is not
@@ -29,23 +29,40 @@ class Car {
     this.chosen = [paint, accent];
   }
 
-  choose(model) {
-    this.fleet.build(model);
+  // Keeps its present look until the new one is loaded. A car that cannot be loaded becomes the default one.
+  async choose(model) {
+    this.wanted = model;
+    try {
+      await this.fleet.build(model);
+    } catch (error) {
+      if (model === DEFAULT_CAR) throw error;
+
+      console.error(error);
+      if (this.wanted === model) await this.choose(DEFAULT_CAR);
+      return;
+    }
+
+    if (this.wanted !== model) return; // another car was chosen meanwhile
+
     this.model = model;
     if (this.chosen) this.setPaint(...this.chosen);
   }
 
   // Front and rear wheels may turn at their own speeds
   roll(angles, dSpin, rearRate) {
+    const [front, rear] = this.fleet.models[this.model].turns;
     if (angles) {
-      this.spin = angles.frontRotation % TURN;
-      this.rearSpin = angles.rearRotation % TURN;
+      this.spin = angles.frontRotation * front % TURN;
+      this.rearSpin = angles.rearRotation * rear % TURN;
       return;
     }
 
-    this.rearSpin = ((this.spin === 0 ? 0 : this.rearSpin) + dSpin * rearRate) % TURN;
-    this.spin = (this.spin + dSpin) % TURN;
+    this.rearSpin = ((this.spin === 0 ? 0 : this.rearSpin) + dSpin * rear * rearRate) % TURN;
+    this.spin = (this.spin + dSpin * front) % TURN;
   }
+
+  // Where the wheels of the picture sit, front left first
+  get hubs() { return this.fleet.models[this.model].hubs; }
 
   // The inner front wheel turns further. side: 1 left, -1 right
   wheelAngle(side) { return wheelAngle(this.steer, side, carSetup(this.model)); }
@@ -104,14 +121,15 @@ const unlit = (map, table, vertexShader, options) => new T.ShaderMaterial({
 const ROW = (row, v) => `vec3(dot(uCar[c+${row}],${v}),dot(uCar[c+${row + 1}],${v}),dot(uCar[c+${row + 2}],${v}))`;
 
 export class Fleet {
-  // halo: how large the lamps' glow is, [front, tail, extra tail when braking]
-  constructor({ count, source, glowMap, glass, halo, detail, receiveShadow }) {
-    Object.assign(this, { source, detail, receiveShadow });
+  // file: which model of a car this fleet draws, see cars.js. halo: how large the lamps' glow is, [front, tail, extra tail when braking]
+  constructor({ count, file, mats, ringSides, glowMap, glass, halo, detail, receiveShadow }) {
+    Object.assign(this, { file, mats, ringSides, detail, receiveShadow, tread: { value: null } });
     this.table = new Float32Array(MAX_CARS * ROWS * 4);
-    this.solid = carPaint({ table: this.table, tread: source.tread });
-    this.glass = carPaint({ table: this.table, tread: source.tread, glass });
+    this.solid = carPaint({ table: this.table, tread: this.tread });
+    this.glass = carPaint({ table: this.table, tread: this.tread, glass });
     this.shadow = carShadow(this.table);
-    this.models = {};
+    this.models = {}; // ready to draw
+    this.building = {};
     this.frustum = new T.Frustum();
     this.view = new T.Matrix4();
     this.sphere = new T.Sphere(new T.Vector3(), 3.2);
@@ -124,12 +142,12 @@ export class Fleet {
   addSoftParts(glowMap, [front, tail, braking]) {
     const all = this.cars.map((_, car) => car), sides = [1, -1];
     const lamps = all.flatMap(car => sides.flatMap(side => [
-      { car, spot: [.6 * side, .97, -1.72], halo: [tail, braking], tint: [.6, .03, .015] },
-      { car, spot: [.74 * side, .68, 2.32], halo: [front, 0], tint: [.2, .32, .5] },
+      { car, spot: [side, 1, 0], halo: [tail, braking], tint: [.6, .03, .015] }, // side, tail or head. The place is in the table
+      { car, spot: [side, 0, 0], halo: [front, 0], tint: [.2, .32, .5] },
     ]));
     const shades = all.map(car => ({ car, spot: [0, .03, .2] }));
 
-    this.add(new T.Mesh(quads(lamps), unlit(glowMap, this.table, `vec4 eye=viewMatrix*vec4(${ROW(3, 'vec4(spot,1.)')},1.);
+    this.add(new T.Mesh(quads(lamps), unlit(glowMap, this.table, `vec4 at=vec4(uCar[c+13+int(spot.y)].xyz,1.); at.x*=spot.x; vec4 eye=viewMatrix*vec4(${ROW(3, 'at')},1.);
       eye.xy+=(corner-.5)*(halo.x+halo.y*uCar[c+7].x)*uCar[c+7].z; gl_Position=projectionMatrix*eye;`, addLight({}))));
     const ground = this.add(new T.Mesh(quads(shades), unlit(contactShade(), this.table, `vec4 at=vec4(spot+vec3(corner.x-.5,0.,.5-corner.y)*vec3(3.1,0.,5.6)*uCar[c+7].w,1.);
       gl_Position=projectionMatrix*viewMatrix*vec4(${ROW(0, 'at')},1.);`, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
@@ -143,12 +161,29 @@ export class Fleet {
     return mesh;
   }
 
-  // Merges a model the first time a car of this fleet uses it
-  build(model) {
-    if (this.models[model]) return;
+  // Reads and merges a model the first time a car of this fleet uses it
+  async build(model) {
+    this.building[model] ??= this.load(model);
+    try {
+      await this.building[model];
+    } catch (error) {
+      delete this.building[model]; // so that the next time can try again
+      throw error;
+    }
+  }
 
-    const { attributes, levels, caster } = bakeCar(carParts(model, this.source), this.detail);
-    this.models[model] = levels.map((level, i) => {
+  async load(model) {
+    const { model: file, rivalModel = file } = CARS[model], name = this.file === 'rivalModel' ? rivalModel : file;
+    const shape = carParts(model, name && await readModel(name), this.mats, this.ringSides), { hubs, radius, lamps } = shape;
+    const { attributes, levels, caster } = bakeCar(shape, this.detail);
+    if (shape.tread) this.tread.value = shape.tread;
+    // turns: a wheel that is drawn smaller than it drives turns faster
+    const turns = radius.map(drawn => carSetup(model).wheelRadius / drawn);
+    this.models[model] = { hubs, lamps, turns, levels: this.assemble(attributes, levels, caster) };
+  }
+
+  assemble(attributes, levels, caster) {
+    return levels.map((level, i) => {
       const cars = new T.InstancedBufferAttribute(new Float32Array(this.cars.length), 1).setUsage(T.DynamicDrawUsage);
       const part = (indices, material) => {
         const geometry = new T.InstancedBufferGeometry();
@@ -181,6 +216,7 @@ export class Fleet {
   }
 
   write(car, i, shown) {
+    const { hubs, lamps } = this.models[car.model];
     const { table } = this, at = i * ROWS * 4, root = car.group.matrixWorld.elements, body = car.body.matrixWorld.elements;
     for (let row = 0; row < 3; row++) {
       for (let k = 0; k < 4; k++) {
@@ -195,11 +231,17 @@ export class Fleet {
     table[at + 27] = car.wheelAngle(-1);
     table[at + 28] = car.brake;
     table[at + 29] = car.lit;
-    table[at + 30] = shown && car.glowing && car.model === 'concept' ? 1 : 0;
+    table[at + 30] = shown && car.glowing && lamps ? 1 : 0;
     table[at + 31] = shown ? 1 : 0;
     car.paint.toArray(table, at + 32);
     car.accent.toArray(table, at + 36);
     for (let k = 0; k < 4; k++) table[at + 40 + k] = car.ride[k];
+    for (let k = 0; k < 3; k++) {
+      table[at + 44 + k] = hubs[0][k];
+      table[at + 48 + k] = hubs[2][k];
+      table[at + 52 + k] = lamps?.[0][k] ?? 0;
+      table[at + 56 + k] = lamps?.[1][k] ?? 0;
+    }
   }
 
   inSight(car, distance) {
@@ -215,7 +257,7 @@ export class Fleet {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const zoom = 1.73 / camera.projectionMatrix.elements[5]; // how much smaller things look than through a 60 degree lens
-    for (const model in this.models) for (const level of this.models[model]) level.count = 0;
+    for (const model in this.models) for (const level of this.models[model].levels) level.count = 0;
 
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i];
@@ -224,13 +266,13 @@ export class Fleet {
       this.write(car, i, shown);
       if (!shown) continue;
 
-      const levels = this.models[car.model];
+      const { levels } = this.models[car.model];
       let n = 0;
       while (n < levels.length - 1 && distance * zoom > this.detail.reach[n]) n++;
       this.list(levels[n], i);
     }
 
-    for (const model in this.models) for (const level of this.models[model]) this.show(level);
+    for (const model in this.models) for (const level of this.models[model].levels) this.show(level);
   }
 
   list(level, i) {

@@ -1,6 +1,7 @@
 // Every car can have its own values, and a car without them drives as it always did.
 // node --import ./QA/load.mjs QA/cars.mjs
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {VEHICLE as C} from '../resources/app/game/js/physics.js'
 import {CARS,DEFAULT_CAR,carSetup,knownCar,tuned} from '../resources/app/game/js/cars.js'
 import {rig,HZ} from './driver.mjs'
@@ -83,5 +84,12 @@ assert.throws(()=>tuned({tyre:{rearGrp:1}}),/rearGrp/)
 
 // ---- The list
 for(const id in CARS)assert(carSetup(id)===carSetup(id)&&carSetup(id).hz===C.hz,id)
+for(const [id,name] of Object.entries(CARS).flatMap(([id,{model,rivalModel}])=>[model,rivalModel].filter(Boolean).map(name=>[id,name]))){
+ const text=readFileSync(new URL(`../resources/app/game/assets/${name}.json`,import.meta.url),'utf8'),file=Buffer.from(JSON.parse(text).base64,'base64')
+ const {nodes,materials}=JSON.parse(file.toString('utf8',20,20+file.readUInt32LE(12))),names=nodes.map(node=>node.name)
+ for(const part of ['body','wheelFL','wheelFR','wheelRL','wheelRR'])assert(names.includes(part),`${name} has no ${part}`)
+ assert(text.length<2.3e6,name+' is too large')
+ if(id!==DEFAULT_CAR)for(const light of ['brake','head'])assert(materials.some(({extras})=>extras?.light===light),`${name} has no ${light} light`)
+}
 for(const id of ['a removed car','__proto__','constructor',null,undefined])assert.equal(knownCar(id),DEFAULT_CAR)
 console.log(Object.keys(CARS).length,'cars listed, unknown ones become the',CARS[DEFAULT_CAR].name)

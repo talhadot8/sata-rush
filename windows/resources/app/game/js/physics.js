@@ -113,7 +113,8 @@ export class TireTrails {
     this.dirty=true;
   }
   lift(){this.last=[null,null,null,null]}
-  step(p){
+  // hubs: where the wheels are drawn, when that is not where they drive.
+  step(p,hubs=null){
     const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw);
     const along=Math.cos(p.yaw-TR.yawAt(p.loc.s));
     p.wheels.forEach((wheel,i)=>{
@@ -122,7 +123,7 @@ export class TireTrails {
         return;
       }
 
-      const {forward,left}=wheel,last=this.last[i];
+      const {forward}=wheel,left=hubs?hubs[i][0]:wheel.left,last=this.last[i];
       const x=p.x+sn*forward+cs*left,z=p.z+cs*forward-sn*left;
       const distance=last?Math.hypot(x-last.x,z-last.z):0;
       if(last&&distance<.32)return;

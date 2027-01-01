@@ -5,13 +5,13 @@ import {EDGE_BLUR} from './motion.js';
 import {ChaseView} from './chase.js';
 import {CARS,DEFAULT_CAR,carSetup,knownCar} from './cars.js';
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as TR from './track.js';
 import * as TX from './textures.js';
 import { makeSky, SUN } from './sky.js';
 import { buildWorld } from './world.js';
 import { buildStudio } from './studio.js';
-import { carMaterials, treadOf, PAINTS } from './car.js';
+import { carMaterials, PAINTS } from './car.js';
+import { readModel } from './garage.js';
 import { simplifierReady } from './carmesh.js';
 import { Fleet } from './fleet.js';
 import { buildPost } from './post.js';
@@ -78,17 +78,17 @@ function resize() {
 addEventListener('resize', resize);
 
 const player = new Player(), rivals = [0, 1, 2, 3, 4].map(n => new Rival(n));
-let opening, studio, hero, rivalFleet, playerFleet, foes = [], kit, pm;
+let carReady, opening, studio, hero, rivalFleet, playerFleet, foes = [], kit, pm;
 const FOES = [[0xb9bfca, 0x111317], [0x8f0d13, 0x14161a], [0x0b4d3a, 0xd8dade], [0xd07a14, 0x101216], [0x23272f, 0xc9ccd2]];
 const S = { mode: 'keys', phase: 'menu', laps: store.get('laps', 3), paint: store.get('paint', 'graphite'), map: mapById(store.get('map', 'sunset')).id, mp: null, field: [], view: 0, t: 0, clock: 0 };
 if (!PAINTS[S.paint]) S.paint = 'graphite';
 
 // ---- Loading
 async function boot() {
-  measureRefresh().then(ms => { pacer.refresh = ms; }); applyChoice(); const L = new GLTFLoader(), model = async n => { const r = await fetch(`assets/${n}.json`); if (!r.ok) throw new Error(n + ' ' + r.status); const t = atob((await r.json()).base64), u = new Uint8Array(t.length); for (let i = 0; i < u.length; i++) u[i] = t.charCodeAt(i); return L.parseAsync(u.buffer, ''); }, bar = p => $('bar').style.width = p + '%';
-  const [hi, lo, tr, cards] = await Promise.all([model('car-high'), model('car-low'), model('trees'), new T.TextureLoader().loadAsync('assets/tree-cards.webp'), document.fonts?.load('italic 800 84px "Saira Condensed"').catch(() => {}), simplifierReady]);
-  cards.colorSpace = T.SRGBColorSpace; bar(45); await next();
-  buildFleets(hi, lo); selectCar(store.get('vehicle',DEFAULT_CAR)); setPaint(S.paint);
+  measureRefresh().then(ms => { pacer.refresh = ms; }); applyChoice(); const bar = p => $('bar').style.width = p + '%';
+  const [tr, cards] = await Promise.all([readModel('trees'), new T.TextureLoader().loadAsync('assets/tree-cards.webp'), document.fonts?.load('italic 800 84px "Saira Condensed"').catch(() => {}), simplifierReady]);
+  cards.colorSpace = T.SRGBColorSpace; bar(30); await next();
+  buildFleets(); await Promise.all([selectCar(store.get('vehicle',DEFAULT_CAR)),...foes.map(f=>f.choose(DEFAULT_CAR))]); setPaint(S.paint);
   pm = new T.PMREMGenerator(renderer); studio = buildStudio(pm); studio.add(hero.group); bar(60); await next();
   const trees = {}; tr.scene.traverse(o => { if (o.isMesh) { trees[o.name] = o; const leaf = o.name.endsWith('leaf'); o.material = new T.MeshLambertMaterial({ map: o.material.map, alphaTest: leaf ? .4 : 0, side: leaf ? T.DoubleSide : T.FrontSide, emissive: leaf ? 0x2a2018 : 0, emissiveMap: leaf ? o.material.map : null }); } });
   kit = { trees, cards, tall: post.tall, maxAniso: Math.min(12, renderer.capabilities.getMaxAnisotropy()) };
@@ -101,13 +101,13 @@ async function boot() {
 }
 const next = () => new Promise(r => setTimeout(r, 20));
 // The player's car comes from the detailed file, the others from the light one in three detail levels
-function buildFleets(hi, lo) {
-  const glowMap = TX.glow(), source = (gltf, ringSides) => ({ gltf, ringSides, mats: carMaterials(), tread: treadOf(gltf) });
-  playerFleet = new Fleet({ count: 1, source: source(hi, 8), glowMap, glass: .62, halo: [.3, .16, .5], receiveShadow: true, detail: { errors: [[.0006, .03]], reach: [], casterError: .03 } });
-  rivalFleet = new Fleet({ count: FOES.length, source: source(lo, 4), glowMap, glass: .9, halo: [1.3, .4, .7], receiveShadow: false, detail: { errors: [[.001, .06], [.014, .25], [.06, 1]], reach: [16, 55], casterError: .05, mergeGlass: true } });
+function buildFleets() {
+  const glowMap = TX.glow();
+  playerFleet = new Fleet({ count: 1, file: 'model', mats: carMaterials(), ringSides: 8, glowMap, glass: .62, halo: [.3, .16, .5], receiveShadow: true, detail: { errors: [[.0006, .03]], reach: [], casterError: .03 } });
+  rivalFleet = new Fleet({ count: FOES.length, file: 'rivalModel', mats: carMaterials(), ringSides: 4, glowMap, glass: .9, halo: [1.3, .4, .7], receiveShadow: false, detail: { errors: [[.001, .06], [.014, .25], [.06, 1]], reach: [16, 55], casterError: .05, mergeGlass: true } });
   hero = playerFleet.cars[0]; foes = rivalFleet.cars;
   hero.group.add(playerFleet.object); rivalFleet.object.add(...foes.map(f => f.group));
-  foes.forEach((f, i) => { f.choose(DEFAULT_CAR); f.setPaint(...FOES[i]); });
+  foes.forEach((f, i) => f.setPaint(...FOES[i]));
   // Always part of the scene and dark when not needed: adding a light later would recompile every material
   const beam = new T.SpotLight(0xd8e8ff, 0, 70, .5, .7, 1.4); beam.position.set(0, .8, 2.2); beam.target.position.set(0, -.3, 20); beam.layers.enable(REFLECTED);
   hero.beam = beam; hero.group.add(beam, beam.target);
@@ -265,6 +265,7 @@ function displayGrid(){
   });
 }
 async function startRace() { // one player
+  await carReady;
   if (world.id !== S.map) { $('wait-msg').textContent = 'Building ' + mapById(S.map).name; S.phase = 'wait'; show('wait'); await next(); await next(); await openMap(S.map); if (S.phase !== 'wait') return; }
   begin();
 }
@@ -305,7 +306,7 @@ function simulate(dt) {
   advanceCar(player,cmd,S.field,others,go,!S.mp||S.mp.host,()=>{
     sound.hit(player.hit);shake=Math.max(shake,player.hit);sparks();
   });
-  trails.step(player);
+  trails.step(player,hero.hubs);
   if (S.phase === 'race') {
     S.clock += dt; const lap = Math.floor(player.prog / TR.LEN) + 1;
     if (lap > S.lap) { const t = S.clock - S.lapStart; S.last = t; S.lapStart = S.clock; S.lap = lap; if (!S.raceBest || t < S.raceBest) S.raceBest = t; const rec = !S.best || t < S.best; if (rec) { S.best = t; store.set('best.' + world.id, t); } if (lap > S.laps) { finish(); return cmd; } toast(rec ? `New record: ${time(t)}` : lap === S.laps ? 'Final lap' : `Lap ${lap}`, 2200); }
@@ -366,7 +367,7 @@ function poseAll(dt, cmd,p) {
     f.pose({x:r.x,y:TR.heightAt(r.prog),z:r.z,yaw:r.yaw,pitch:{slope:-Math.atan(TR.slopeAt(r.prog)),body:0},steer:r.steer,dSpin:r.u*dt/.384,rearRate:r.rearRate??1,brake:r.brake});
   });
   S.field.forEach((r, i) => { const q = TR.at(r.s, r.lat); foes[i].pose({ ...q, yaw: r.yaw, pitch: { slope: -Math.atan(TR.slopeAt(r.s)), body: clamp(-r.ax * .0026, -.03, .04) }, roll: clamp((r.ay || 0) * .0036, -.05, .05), steer: r.steer || 0, dSpin: r.u * dt / .384, brake: r.brake }); });
-  smoke.step(p,dt,TR.slopeAt(p.loc.s)*Math.cos(he));
+  smoke.step(p,dt,TR.slopeAt(p.loc.s)*Math.cos(he),hero.hubs[2][0]);
   if (p.off && Math.abs(p.u) > 7 && Math.random() < .55) for (const s of [1, -1]) { const [x, z] = local(s * .95, -1.4); fx.add(x, p.y + .15, z, (Math.random() - .5), .6 + Math.random() * .6, (Math.random() - .5), .8, .35, p.off ? dust : col, p.off ? .26 : .2 * p.slip, false); }
 }
 let last = 0;
@@ -566,7 +567,7 @@ async function prepareRace(){
  const mp=S.mp,r=mp.race;S.laps=r.laps;
  $('wait-msg').textContent='Building '+mapById(r.map).name;S.phase='wait';show('wait');
  await next();await next();if(S.mp!==mp||mp.race!==r)return;
- await openMap(r.map);if(S.mp!==mp||mp.race!==r)return;
+ await openMap(r.map);await Promise.all([carReady,...r.ids.map(id=>rivalFleet.build(knownCar(mp.peers.get(id)?.vehicle)).catch(console.error))]);if(S.mp!==mp||mp.race!==r)return;
  mp.net.ping?.();mp.net.set({ok:r.id,fin:null,on:null});mp.net.flush?.();
  $('wait-msg').textContent='Waiting for drivers';tryGo();
 }
@@ -665,9 +666,10 @@ function backToLobby(){
 if (new URLSearchParams(location.search).has('test')) window.game = { S, player, driver,clock,trails, get hero(){return hero}, get foes(){return foes}, rivals, hand, tick, camera, renderer, resize, startRace, post, jump() { const s = TR.LEN - 120; const p = TR.at(s, player.loc.lat); Object.assign(player, { x: p.x, z: p.z, yaw: TR.yawAt(s), prog: s }); player.loc = TR.locate(p.x, p.z); }, get opening(){return opening}, setQuality, pacer, set q(v) { setQuality(Math.min(v, Q.length - 1)); } };
 boot().catch(e => { console.error(e); $('load-msg').textContent = 'The game could not start. It needs a browser with 3D graphics (WebGL) turned on, such as Chrome, Edge or Safari.'; });
 function selectCar(id){
- S.vehicle=knownCar(id); hero.choose(S.vehicle); player.use(carSetup(S.vehicle));
+ S.vehicle=knownCar(id); carReady=hero.choose(S.vehicle); player.use(carSetup(S.vehicle));
  store.set('vehicle',S.vehicle);
  for(const b of $('garage').children)b.setAttribute('aria-checked',b.dataset.car===S.vehicle);
+ return carReady;
 }
 $('garage').innerHTML=Object.entries(CARS).map(([k,{name}])=>`<button role="radio" data-car="${k}">${name}</button>`).join('');
 $('garage').onclick=e=>{if(e.target.dataset.car)selectCar(e.target.dataset.car)};

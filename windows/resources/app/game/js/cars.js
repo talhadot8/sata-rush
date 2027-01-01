@@ -1,12 +1,17 @@
-// The cars of the game. A car drives on the shared values in setup.js, except for what its `drive` changes.
+// The cars of the game. model: its file in assets, and rivalModel a lighter one for cars that are not yours.
+// paint: the finish it gets with the default swatch.
+// A car drives on the shared values in setup.js, except for what its `drive` changes.
 // drive uses the names of setup.js, for example: drive:{mass:1250,tyre:{rearGrip:1.8},engine:{limiter:9200}}
 import { VEHICLE } from './setup.js';
 export const DEFAULT_CAR='concept';
 export const CARS={
-  concept:{name:'Concept GT'},
-  veloce:{name:'Bugatti-inspired V16',paint:0x222938}, // paint: the finish it gets with the default swatch
-  formula:{name:'F2 single-seater',paint:0x8491a8},
-  rally:{name:'Rally RS'}
+  concept:{name:'Concept GT',model:'car-high',rivalModel:'car-low'},
+  formula:{name:'F2 single-seater',paint:0x8491a8}, // drawn by bodywork.js
+  nocturne:{name:'Nocturne V12',model:'car-nocturne'},
+  gravelhound:{name:"Gravelhound '89",model:'car-gravelhound'},
+  ironside:{name:"Ironside '71",model:'car-ironside'},
+  speakeasy:{name:"Speakeasy '33",model:'car-speakeasy'},
+  stiletto:{name:'Stiletto LM',model:'car-stiletto'}
 };
 // An old save or another player's game may name a car this one does not have.
 export const knownCar=id=>Object.hasOwn(CARS,id)?id:DEFAULT_CAR;

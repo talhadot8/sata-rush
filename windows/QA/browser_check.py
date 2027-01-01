@@ -23,10 +23,11 @@ try:
   k=p.keyboard;k.press('Enter');p.wait_for_selector('.menu')
   assert p.locator('#key1').input_value()=='83'
   print('Saved custom sensitivity retained',p.locator('#pct1').inner_text())
-  for car in ['rally','veloce','concept','formula']:
+  for car in ['formula','nocturne','gravelhound','ironside','speakeasy','stiletto','concept']:
    p.locator('#garage [data-car='+car+']').click()
    assert p.evaluate('game.S.vehicle')==car
-  print('All four cars selected')
+   p.wait_for_function('game.hero.model=="'+car+'"')
+  print('All seven cars selected')
   p.locator('#play-keys').click();p.wait_for_function("game.S.phase=='count'")
   p.evaluate("game.S.phase='race';game.q=5");reset(p,60,155)
   tick(p)
