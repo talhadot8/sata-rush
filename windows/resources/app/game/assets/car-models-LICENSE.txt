@@ -1,0 +1,35 @@
+The cars of SaTa Rush that come from other people
+=================================================
+
+Changes made to all of them: converted, scaled, simplified and repainted for this game. Pictures, names, emblems
+and number plates were removed, and the lamps and wheels made to work. The authors do not endorse this game.
+
+Licensed under Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode
+
+  Concept GT (car-high.json, car-low.json)
+    "Car Concept" by Khronos Group and Unity Fan
+    https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+
+  Nocturne V12 (car-nocturne.json)
+    "Fictional supercar - V12 Goblin" by ollitei (Olli Teittinen)
+    https://sketchfab.com/3d-models/fictional-supercar-v12-goblin-0a20e49ad5774d778567cb5c3f345786
+
+  Gravelhound '89 (car-gravelhound.json)
+    "Asti Stradale '89 - Low poly model" by Daniel Zhabotinsky
+    https://sketchfab.com/3d-models/asti-stradale-89-low-poly-model-97b15b067111443ebe05840137b49c65
+
+  Ironside '71 (car-ironside.json)
+    "Phoenix 455 '71 - Low poly model" by Daniel Zhabotinsky
+    https://sketchfab.com/3d-models/phoenix-455-71-low-poly-model-955edc733c6d44fabc0ad7c246a15896
+
+  Speakeasy '33 (car-speakeasy.json)
+    "Coupe '33 Hotrod #1 - Low poly model" by Daniel Zhabotinsky
+    https://sketchfab.com/3d-models/coupe-33-hotrod-1-low-poly-model-1f00f875bd594469ad41e377585dc0fc
+
+Given to the public domain by its author (CC0), https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+  Stiletto LM (car-stiletto.json)
+    "FREE Concept Car 039 - public domain (CC0)" by Unity Fan
+    https://sketchfab.com/3d-models/free-concept-car-039-public-domain-cc0-f17b9d37e0e34f15b4c2e417a98f5ed6
+    Its page says: "This is public domain (CC0), I'm as the author give it away to the World. This model and design
+    can be used by anybody for anything. No attribution required."

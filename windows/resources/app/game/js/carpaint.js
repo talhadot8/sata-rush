@@ -1,20 +1,19 @@
 // One shader for every part of every car. Each vertex knows its own colour and finish, and the wheel it turns with;
 // where the cars are and what their lights do is one small table that is refreshed each frame.
 import * as T from 'three';
-import { HUBS, MAX_BEAM } from './carmesh.js';
+import { MAX_BEAM } from './carmesh.js';
 // What the cars see around them right now: drawn into a small cube at the best graphics levels.
 export const LIVE = { uCube: { value: null }, uLive: { value: 0 } };
-export const MAX_CARS = 5, ROWS = 11; // rows of the table for one car, see Fleet.write
+export const MAX_CARS = 5, ROWS = 15; // rows of the table for one car, see Fleet.write
 export const TABLE = `uniform vec4 uCar[${MAX_CARS * ROWS}];`;
 
 const POSE = /* glsl */`
   attribute float car; attribute vec4 rig; ${TABLE}
-  const vec3 HUB[4]=vec3[4](${HUBS.map(h => `vec3(${h.map(v => v.toFixed(3))})`)});
   void place(inout vec3 p,inout vec3 n){ int c=int(car)*${ROWS},j=int(rig.x)-1,row=c+3;
     if(j>=0){ row=c; bool front=(j&3)<2; vec4 turn=uCar[c+6];
       if(j>3){ float a=front?turn.x:turn.y; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); p.yz=m*p.yz; n.yz=m*n.yz; }
       if(front){ float a=(j&1)==0?turn.z:turn.w; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); p.xz=m*p.xz; n.xz=m*n.xz; }
-      p+=HUB[j&3]; p.y+=uCar[c+10][j&3]; }
+      vec3 hub=uCar[front?c+11:c+12].xyz; p+=vec3((j&1)==0?hub.x:-hub.x,hub.yz); p.y+=uCar[c+10][j&3]; }
     vec4 q=vec4(p,1.); p=vec3(dot(uCar[row],q),dot(uCar[row+1],q),dot(uCar[row+2],q));
     n=vec3(dot(uCar[row].xyz,n),dot(uCar[row+1].xyz,n),dot(uCar[row+2].xyz,n)); }`;
 
@@ -67,7 +66,7 @@ const LIGHTS = T.ShaderChunk.lights_physical_fragment
 export function carPaint({ table, tread, glass }) {
   const material = new T.MeshPhysicalMaterial({ clearcoat: 1, transparent: glass !== undefined, opacity: glass ?? 1, depthWrite: glass === undefined });
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, LIVE, { uCar: { value: table }, uTread: { value: tread } });
+    Object.assign(shader.uniforms, LIVE, { uCar: { value: table }, uTread: tread });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', VERTEX_HEAD)
       .replace('#include <beginnormal_vertex>', VERTEX_LOOK)

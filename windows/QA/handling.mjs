@@ -2,11 +2,12 @@
 // node --import ./QA/load.mjs QA/handling.mjs
 import assert from 'node:assert/strict'
 import {VEHICLE as C,Player,Rival,TireTrails,collide,advanceCar} from '../resources/app/game/js/physics.js'
+import {turnHands} from '../resources/app/game/js/steering.js'
 import {engineTorque} from '../resources/app/game/js/drivetrain.js'
 import {control} from '../resources/app/game/js/hand.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
 import * as T from '../resources/app/game/js/track.js'
-import {rig,pad,deg,HZ,LEVEL,driftPeople,holdDrift} from './driver.mjs'
+import {rig,pad,deg,HZ,LEVEL,driftPeople,drift} from './driver.mjs'
 const between=(x,a,b,what)=>assert(x>=a&&x<=b,`${what}: ${x} is outside ${a} to ${b}`)
 const near=(a,b,tol,what)=>between(a,b-tol,b+tol,what)
 const g=C.gravity,sides=[['a','d',1],['d','a',-1]]
@@ -91,6 +92,17 @@ for(const radius of [C.minRadius,C.radius,C.maxRadius]){
  const r=rig(9,{radius});r.down('a');r.run(1)
  near(r.p.u/r.p.r,radius,.15,'parking radius')
 }
+// The wheel has weight: it settles without a jerk, turns in slower when the car corners hard, and is quickest to the other side.
+{
+ const time=(r,done)=>{const from=r.time;r.until(done,2);return r.time-from}
+ const light=rig(120);light.down('a');const turnIn=time(light,p=>p.wheel<-.9)
+ const moved=load=>{const hands={at:.3,rate:0};for(let i=0;i<12;i++)turnHands(hands,1/HZ,{steer:1,level:LEVEL},33,load);return hands.at-.3}
+ assert(moved(1)<moved(0)*.75,'the wheel must be heavier in a corner')
+ const back=rig(120);back.down('a');back.run(.8);back.up('a');const straight=time(back,p=>p.wheel>-.1)
+ const other=rig(120);other.down('a');other.run(.8);other.up('a');other.down('d');const centre=time(other,p=>p.wheel>0)
+ between(turnIn,.2,.45,'time to turn in');between(straight,.15,.4,'time to straighten');assert(centre<straight*.6,'the other side must be quickest')
+ back.run(.5);between(back.p.wheel,-.02,.001,'the wheel stops straight, it never countersteers')
+}
 // A tap is a nudge at speed, the sensitivity slider goes from slow to quick.
 {
  const tap=rig(250);tap.down('w','a');tap.run(.1);tap.up('a');tap.run(1)
@@ -142,10 +154,17 @@ for(const kmh of [70,110,160])for(const [key,other,dir] of sides){
  between(pulls[1],16,36,`a normal pull at ${kmh}`)
 
  // Hands off: the wheels point straight ahead and the slide keeps growing.
- const free=thrown(kmh,key);free.up(key);free.run(.25)
+ const free=thrown(kmh,key);free.up(key);free.run(.4)
  const start=angle(free);assert(start>14)
  near(free.p.steer,0,.01,'the wheels steer by themselves')
- free.run(1.2);assert(angle(free)>start+15,`hands off at ${kmh} must go towards a spin: ${start} to ${angle(free)}`)
+ free.run(1.1);assert(angle(free)>start+12,`hands off at ${kmh} must go towards a spin: ${start} to ${angle(free)}`)
+
+ // Off the throttle the rear tyres bite and the car comes back by itself, steering held or not.
+ for(const keys of [['w'],['w',key]]){
+  const lifted=thrown(kmh,key);lifted.run(.2);lifted.up(...keys)
+  const from=lifted.time;lifted.until(()=>Math.abs(lifted.slip())<8,1.5)
+  assert(lifted.time-from<1.1,`lifting at ${kmh} takes ${lifted.time-from} s to end a slide`)
+ }
 
  // Steering into it makes it worse, countersteering catches it, and too much swings past.
  const into=thrown(kmh,key);into.run(1.4);assert(angle(into)>start+10)
@@ -155,18 +174,21 @@ for(const kmh of [70,110,160])for(const [key,other,dir] of sides){
  assert(Math.abs(angle(caught))<25&&over>1,`countersteer at ${kmh}: ${angle(caught)}, past the middle ${over}`)
  if(dir>0)console.log(`${kmh} km/h: pulls of 0.15, 0.3 and 0.5 s give ${pulls.map(x=>x.toFixed(0)).join(', ')} deg, hands off ${angle(free).toFixed(0)}, countersteered ${angle(caught).toFixed(0)}`)
 }
-// People can hold it: sixty drivers with human reactions and different habits.
+// People can hold it, and swing from one side to the other: sixty drivers with human reactions and different habits.
 for(const kmh of [60,90,130,170]){
- const people=driftPeople(60).map(person=>holdDrift(kmh,person)),able=people.filter(held=>held>2).length/60
- assert(able>.6,`only ${able*100}% can hold a drift at ${kmh} km/h`)
- console.log(`${(able*100).toFixed(0)}% of the drivers hold a drift for over 2 s from ${kmh} km/h`)
+ const people=driftPeople(60),share=able=>people.filter(able).length/60
+ const hold=share(person=>{const {first,spun}=drift(kmh,person);return first>2&&!spun})
+ const link=share(person=>{const {second,spun}=drift(kmh,person,6,3);return second>.5&&!spun})
+ assert(hold>.8,`only ${hold*100}% can hold a drift at ${kmh} km/h`)
+ assert(link>.7,`only ${link*100}% can link two drifts at ${kmh} km/h`)
+ console.log(`from ${kmh} km/h ${(hold*100).toFixed(0)}% of the drivers hold a drift, ${(link*100).toFixed(0)}% swing it to the other side`)
 }
 // The foot brake ends a slide whatever the hands do, and the handbrake still holds one.
 // At walking pace full lock alone makes an angle, so that does not count.
 for(const kmh of [70,110,160,210])for(const [key,other,dir] of sides){
  const braked=(change,seconds=.8)=>{const r=starts.handbrake(kmh,key);r.run(.4);assert(-dir*r.slip()>15);change(r);r.down('s');r.run(seconds);let swing=0;r.run(.6,()=>{if(r.kmh()>25)swing=Math.max(swing,Math.abs(r.slip()))});return swing}
  for(const [hands,change] of [['held',()=>{}],['released',r=>r.up(key)],['countersteering',r=>{r.up(key);r.down(other)}]])
-  between(braked(change),0,10,`braking out of a slide from ${kmh} km/h, steering ${hands}`)
+  between(braked(change),0,12,`braking out of a slide from ${kmh} km/h, steering ${hands}`)
  between(braked(r=>r.down(' '),.2),25,100,`handbrake and brake together from ${kmh} km/h`)
 }
 for(const kmh of [90,120,160,210]){

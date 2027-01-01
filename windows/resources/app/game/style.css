@@ -71,7 +71,7 @@ html:not([data-mp]) .mponly,[data-mp] .solo{display:none}#foes .mate{fill:#ffd23
 .welcome p{animation:rise .8s cubic-bezier(.2,.8,.2,1) both}.welcome h1{animation-delay:.18s}
 #gfx button{padding:4px 12px}
 output{color:#69caff;font-weight:700}
-.menu{gap:10px;overflow-y:auto;padding-block:18px;width:min(600px,100%)}.menu h1{font-size:clamp(42px,7vh,68px)}#maps{grid-template-columns:repeat(4,1fr)}#maps img{height:clamp(30px,5.8vh,64px)}#maps span{font-size:14px;padding:3px 0}.opts{gap:8px 18px;padding-top:9px}.keys{font-size:13px}.menu .go{gap:6px}.menu .go button{padding:7px 10px;min-height:40px;font-size:18px}#maps [data-map=quay] img{filter:hue-rotate(60deg)}#maps [data-map=dunes] img{filter:sepia(.65) saturate(2)}#maps [data-map=ridge] img{filter:hue-rotate(-38deg)}
+.menu{gap:10px;overflow-y:auto;padding-block:18px;width:min(600px,100%)}.menu h1{font-size:clamp(42px,7vh,68px)}#maps{grid-template-columns:repeat(4,1fr)}#maps img{height:clamp(30px,5.8vh,64px)}#maps span{font-size:14px;padding:3px 0}.opts{gap:8px 18px;padding-top:9px}.keys{font-size:13px}.menu .go{gap:6px}.menu .go button{padding:7px 10px;min-height:40px;font-size:18px}
 #maps button{position:relative}#maps img:first-child{opacity:.58}#maps img.route{position:absolute;inset:0;object-fit:contain;filter:none}
 #garage{display:flex;gap:5px}#garage button{font-size:15px;line-height:1.05;padding:6px;flex:auto;min-height:35px}#garage [aria-checked=true]{background:#0875ca;border-color:#73caff}
 #capacity{padding:6px 24px;border:1px solid #617797;border-radius:6px;background:#172435;color:#fff;font:700 18px Saira,sans-serif}
@@ -84,10 +84,7 @@ output{color:#69caff;font-weight:700}
 #lan-open{display:none}
 #room-host,#room-join{font-size:16px;padding:9px}
 .wait{gap:16px}
-#maps button{min-height:0;flex-shrink:0}#maps [data-map=switch] img:first-child{filter:hue-rotate(110deg)}
-#maps [data-map=ice] img:first-child{filter:saturate(.4)}
-#maps [data-map=razor] img:first-child{filter:hue-rotate(-24deg)}
-#maps [data-map=switch]:after,#maps [data-map=ice]:after,#maps [data-map=razor]:after{content:"";position:absolute;top:4px;right:5px;width:7px;height:7px;border-radius:50%;background:#ff7745}
+#maps button{min-height:0;flex-shrink:0}
 #maps,#garage,.menu>*{flex-shrink:0}
 .menu{padding-block:14px;gap:8px}.menu .opts label{font-size:14px}
 .menu .opts input[type=range]{height:28px}.menu .opts{gap:6px 12px}

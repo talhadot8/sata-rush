@@ -12,6 +12,7 @@ export function carMaterials() {
   return {
     'Paint 1': describe({ metalness: .82, roughness: .34, clearcoat: 1, clearcoatRoughness: .05 }, { tint: 'paint', signature: true, live: true }),
     'Paint 2': describe({ metalness: .45, roughness: .3, clearcoat: .8, clearcoatRoughness: .1 }, { tint: 'accent', live: true }),
+    Body: describe({ metalness: .82, roughness: .34, clearcoat: 1, clearcoatRoughness: .05 }, { tint: 'paint', live: true }), // the paint of every other car
     Trim: black, 'Panel Sides': black, Plate: carbon, carbon,
     Mechanical: describe({ color: 0x0b0c0e, roughness: .7, metalness: .4, side: T.DoubleSide }),
     Glass: describe({ color: 0x05070a, roughness: .04, metalness: .2, transparent: true }),

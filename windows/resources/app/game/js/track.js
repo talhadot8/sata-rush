@@ -21,7 +21,7 @@ function cornered(poly) {
 export function setMap(m) {
   const path = m.line ? flowing(m.line) : cornered(m.poly); map = m; LEN = path.length; N = Math.round(LEN / 3); STEP = LEN / N;
   [X, Z, Y, TX, TZ, K, VMAX, YAW] = Array.from({ length: 8 }, () => new Float32Array(N));
-  for (let i = 0; i < N; i++) { const [x, z, tx, tz] = path.point(i * STEP + m.start); X[i] = x; Z[i] = z; TX[i] = tx; TZ[i] = tz; YAW[i] = Math.atan2(tx, tz); Y[i] = m.height(i / N * Math.PI * 2); }
+  for (let i = 0; i < N; i++) { const [x, z, tx, tz] = path.point(i * STEP + m.start); X[i] = x; Z[i] = z; TX[i] = tx; TZ[i] = tz; YAW[i] = Math.atan2(tx, tz); Y[i] = m.height(i / N * Math.PI * 2, x, z); }
   clearSquares();
   const raw = Float32Array.from(YAW, (y, i) => wrapA(YAW[idx(i + 1)] - YAW[idx(i - 1)]) / (2 * STEP)), w = m.line ? 3 : 5;
   for (let i = 0; i < N; i++) { let s = 0; for (let j = -w; j <= w; j++) s += raw[idx(i + j)]; K[i] = s / (2 * w + 1); }

@@ -88,7 +88,8 @@ Paths below are relative to your edition's game folder.
 | `index.html`, `style.css` | Welcome, garage, HUD and settings |
 | `mobile.js`, `mobile.css` | Android touch input, device layout and native bridge |
 | `js/main.js` | Main loop, graphics levels, event handlers, races and camera |
-| `js/setup.js` | Every tuning value of the car |
+| `js/cars.js` | The cars and what each one changes of the shared values |
+| `js/setup.js` | Every tuning value the cars share |
 | `js/vehicle.js`, `js/tyre.js`, `js/suspension.js`, `js/drivetrain.js`, `js/steering.js`, `js/road.js` | The player's car: tyres, springs, engine and gearbox, steering, road surface |
 | `js/controls.js`, `js/physics.js` | Input, rivals, collisions and the fixed clock |
 | `js/chase.js` | Chase camera movement |

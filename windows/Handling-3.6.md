@@ -1,6 +1,6 @@
 # SaTa Rush handling notes
 
-How the car drives, how the model works and what to change when you tune it. All four cars share one setup. Every value you would tune is in `resources/app/game/js/setup.js`.
+How the car drives, how the model works and what to change when you tune it. All cars share one setup, in `resources/app/game/js/setup.js`, and today they all drive the same. A car can change any of its values for itself, see [A car with its own values](#a-car-with-its-own-values).
 
 ## Driving
 
@@ -13,10 +13,11 @@ How the car drives, how the model works and what to change when you tune it. All
 
 1. **Throw it.** Throttle on, steer into the corner, then pull Space. The longer you pull, the further the tail goes: about 10 degrees for a tap, 25 for a third of a second, over 50 for half a second.
 2. **Catch it.** Let go of Space and steer the other way straight away. With your hands off the keys, the slide grows into a spin.
-3. **Hold it.** Tap the countersteer key instead of holding it. Too little and the tail keeps going, too much and the car snaps to the other side. More throttle keeps the rear loose and the speed up, lifting brings the grip back.
-4. **End it.** Countersteer until the car is straight, then let go. S also straightens it, as stability control does in a road car.
+3. **Hold it.** Tap the countersteer key instead of holding it. Too little and the tail keeps going, too much and the car snaps to the other side. The throttle keeps the rear loose and the speed up.
+4. **Link it.** To swing into a drift the other way, hold the countersteer key through the middle, keep the throttle on and catch the new slide with the other key.
+5. **End it.** Lift off the throttle: the rear tyres bite and the car straightens in about half a second, a second from a tight slide. Countersteering or S gets you there too.
 
-**When to use it.** In tight hairpins a good slide is a little faster than gripping. In ordinary corners it is about even. In fast bends gripping is faster.
+**When to use it.** In tight corners a good slide is about as quick as gripping. In fast bends gripping is faster.
 
 ## Measured
 
@@ -28,7 +29,7 @@ How the car drives, how the model works and what to change when you tune it. All
 | Cornering at 50, 80, 120, 200, 260 km/h | 1.7, 2.0, 2.2, 2.9, 3.4 g (a road car does 1.0 to 1.5) |
 | Body roll at the limit, dive, squat | 1.9 to 3.1°, 2.0°, 1.3° |
 | Nose starts turning after a key press | about 0.06 s |
-| Drivers with human reactions who can hold a drift by hand | 7 to 9 out of 10 |
+| Drivers with human reactions who can hold a drift by hand | more than 8 out of 10 |
 
 ## How it works
 
@@ -38,7 +39,7 @@ The simulation runs 480 times a second, whatever the display does. Each step:
 2. **Engine and gearbox** (`drivetrain.js`). The engine has a torque curve and revs of its own. A clutch and a seven speed automatic connect it to the rear wheels through a limited-slip differential. Traction control keeps the grip in a corner and lets go in a slide, so the throttle can hold it.
 3. **Brakes.** Part of the foot brake acts on the wheels, where ABS holds each one near its best slip. The larger part slows the car directly, so the tyres stay free to steer. The handbrake has no ABS.
 4. **Body** (`suspension.js`, `road.js`). The body sits on four springs and dampers with anti-roll bars. It rises, dives and rolls, and that decides how much load each tyre carries. Kerbs, the rough shoulder, small bumps and crests all push on it.
-5. **Steering** (`steering.js`). The angle is limited to what the tyres can use at that speed. In a slide there is more room to steer against it, and only the driver does. While the tyres grip, the wheels centre themselves by 1 to 2 degrees.
+5. **Steering** (`steering.js`). The hands turn a wheel with weight: they ease in and settle, move slower the harder the car corners, and move fastest to the other side. Let go and the tyres pull the wheel straight. The angle is limited to what the tyres can use at that speed. In a slide there is more room to steer against it, and only the driver does. While the tyres grip, the wheels centre themselves by 1 to 2 degrees.
 
 There is no drift mode. A slide is what happens when the rear tyres pass their peak. One helper calms the nose when it turns faster than the car travels. It works harder in a slide, so there is time to react, and not at all while the handbrake is pulled.
 
@@ -54,12 +55,15 @@ Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 | Less slide | `tyre.rearGrip` up |
 | Slides from the throttle alone | `traction.slip` up to 0.1, `traction.slow` and `traction.fast` up to allow it at higher speed |
 | More slide when you lift | `traction.overrun` up, or `cgHeight` up |
+| The car pulls itself straight sooner when you lift | `slide.rearBite` up |
 | Slides that are easier to hold | `assist.slideDamping` up. Down makes them wilder |
 | A stronger or softer catch | `steering.catch` up or down |
 | Faster slides | `slide.rearLoss` down, `slide.keep` up. In quick bends `tyre.hotLoss` down |
 | More grip everywhere | `tyre.frontGrip`, `tyre.rearGrip` and `steering.corner` up together, by the same share |
 | More grip only at speed | `tyre.speedGrip` up |
-| Quicker steering | `steering.time` and `steering.timeFast` down |
+| Quicker steering | `steering.turnIn` and `steering.turnInFast` up |
+| A heavier wheel in corners | `steering.weight` up |
+| The wheel straightens sooner | `steering.release` and `steering.releaseLoaded` up |
 | Sharper response to a tap | `steering.soft` and `steering.softFast` down |
 | Calmer at high speed | `assist.dampingFast` up |
 | Heavier | `inertia` up (slower to turn in), `suspension.frontSpring` and `rearSpring` down (more lean and dive) |
@@ -68,7 +72,30 @@ Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 | Harder launch | `traction.launch` changes the wheelspin, `tyre.driveGrip` the grip |
 | Faster or slower rivals | `skill` in `physics.js`, cornering speed `g` in `setMap` in `track.js` |
 
-Track grip: Alpine 0.84, Quay 0.94, Frostbite 0.87, others 1. Off the road it is multiplied by 0.6.
+### A car with its own values
+
+The cars are listed in `resources/app/game/js/cars.js`. Give a car a `drive` with only what differs from `setup.js`, under the same names:
+
+```js
+formula:{name:'F2 single-seater',paint:0x8491a8,drive:{
+  mass:800,downforce:2.4,
+  tyre:{frontGrip:1.9,rearGrip:2.05},
+  gearbox:{speeds:[90,130,170,215,260,300,335]}
+}},
+```
+
+- Other cars do not notice. A misspelt name stops with an error that names it.
+- Top speed comes from the power, `drag` and the last gear in `gearbox.speeds`. Acceleration comes from `engine.torque`, `mass` and the other gears.
+- When you change `mass`, change `inertia`, `pitchInertia`, `rollInertia` and the springs by about the same share.
+- `hz`, `substeps` and `rivals` belong to the game, `radius` to the slider on the pause screen. The computer's cars always drive on the shared values.
+
+**To add a car,** put its model in `resources/app/game/assets` and add one line to `cars.js`: `comet:{name:'Comet',model:'car-comet'},`. Name its author in `index.html` and in `assets/car-models-LICENSE.txt`. The model is a binary glTF file (GLB) inside a text file: `{"format":"glb","base64":"..."}`.
+
+- Metres, nose towards +Z, left side towards +X, tyres on y = 0, wheels near z = 1.485 and -1.315. Keep it below 70,000 triangles and 2 MB, without textures.
+- Objects: `body`, `wheelFL`, `wheelFR`, `wheelRL` and `wheelRR`, and if you like `hubFL` to `hubRR` for parts that steer but do not spin. Wheels and hubs have their origin in the middle of the wheel and stand in their place.
+- The materials `Body` and `Paint 2` take the two paint colours. `Glass` and `Tireside` also come from `car.js`. Any other material keeps its own colour. Give it the extra `{"light":"brake"}` or `{"light":"head"}` and it lights up.
+
+Track grip: Glacier Ring 0.84, Harbour Lights 0.94, Frostwood 0.87, others 1. Off the road it is multiplied by 0.6.
 
 ## Chase camera
 
@@ -80,7 +107,9 @@ From the `windows` folder, with Node 24 or newer, `npm test` runs all of these:
 
 - `QA/handling.mjs`: the figures above, wheel loads, slides from each cause, recovery, standing still, display rates.
 - `QA/corners.mjs`: grip against slide through eight corners.
-- `QA/laps.mjs`: a keyboard driver on all 11 maps alone and against the rivals, then random keys.
+- `QA/cars.mjs`: every value of a car counts for that car and no other, and the shared setup drives as recorded. After a change in `setup.js`, run it with `record` and paste the new numbers.
+- `QA/laps.mjs`: a keyboard driver on all maps alone and against the rivals, then random keys.
+- `QA/layouts.mjs`: every circuit has smooth and varied corners, gentle slopes and room between its parts.
 - `QA/motion.mjs`: body movement, marks, barrier contact and camera.
 
 The test drivers press keys, see the world 0.2 s late and hold a key for at least 0.09 s. Sound, webcam control and real LAN machines need checking by hand.

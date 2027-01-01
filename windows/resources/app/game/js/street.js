@@ -116,7 +116,7 @@ export function shopAtlas(){
 // Emit static quads grouped by material so each storefront costs no extra draw calls.
 export function cityBlock(i,side,emit,preview=false){
   const step=TR.STEP,s=i*step;
-  if(!preview&&side===1&&(s<23||s>TR.LEN-98))return;
+  if(!preview&&side===(TR.map.flip?-1:1)&&(s<23||s>TR.LEN-98))return; // the grandstand
   const seed=Math.round(i/7)*13+(side>0?4:0);
   const rand=seeded(seed*361+124),id=seed%8;
   const yaw=TR.yawAt(s),o=TR.at(s,0),tx=Math.sin(yaw),tz=Math.cos(yaw);
@@ -124,6 +124,7 @@ export function cityBlock(i,side,emit,preview=false){
   if(width<7)return;
   const w=width*.5,face=15.8+rand()*1.4,top=12+Math.floor(rand()*4)*3.4;
   const point=(u,h,r)=>[o.x+u*tx-side*r*tz,o.y+h,o.z+u*tz+side*r*tx];
+  if(point(0,0,60)[2]>TR.map.sea)return; // the quay stays open to the water
   // Keep facades clear of the next leg of a hairpin.
   for(const a of [-w,0,w]){
     const [x,,z]=point(a,0,face);

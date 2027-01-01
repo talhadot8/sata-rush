@@ -16,17 +16,18 @@ try:
   errors=[]
   p.on('console',lambda m:errors.append(m.text[:500]) if m.type in ['error','warning'] else None)
   p.on('pageerror',lambda e:errors.append(str(e)))
-  p.add_init_script("""localStorage.setItem('sunset.gfx','"fast"');localStorage.setItem('sunset.map','"city"');localStorage.setItem('sunset.keys100','83');""")
+  p.add_init_script("""localStorage.setItem('sunset.gfx','"fast"');localStorage.setItem('sunset.map','"night"');localStorage.setItem('sunset.keys100','83');""")
   p.goto('http://127.0.0.1:'+port+'/?test')
   p.wait_for_function("window.game && ['menu','welcome'].includes(document.documentElement.dataset.screen)",timeout=120000)
   p.evaluate("game.hold=true");p.wait_for_timeout(650)
   k=p.keyboard;k.press('Enter');p.wait_for_selector('.menu')
   assert p.locator('#key1').input_value()=='83'
   print('Saved custom sensitivity retained',p.locator('#pct1').inner_text())
-  for car in ['rally','veloce','concept','formula']:
+  for car in ['formula','nocturne','gravelhound','ironside','speakeasy','stiletto','concept']:
    p.locator('#garage [data-car='+car+']').click()
    assert p.evaluate('game.S.vehicle')==car
-  print('All four cars selected')
+   p.wait_for_function('game.hero.model=="'+car+'"')
+  print('All seven cars selected')
   p.locator('#play-keys').click();p.wait_for_function("game.S.phase=='count'")
   p.evaluate("game.S.phase='race';game.q=5");reset(p,60,155)
   tick(p)

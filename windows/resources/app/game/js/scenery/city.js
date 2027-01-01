@@ -8,12 +8,13 @@ import { join } from './shapes.js';
 
 const FACADES = 4;
 
-function plan({ R, straight }) {
+function plan({ M, R, straight }) {
   const towers = [];
 
   const build = (x, z, width, depth, height, yaw) => {
     const near = TR.locate(x, z), radius = Math.hypot(width, depth) / 2;
     if (near.d < radius + 22) return;
+    if (M.sea && z + radius > M.sea - 25) return;
     if (towers.some(other => Math.hypot(other.x - x, other.z - z) < (other.radius + radius) * .82)) return;
     if (straight(near.s) && near.d < 60 && near.s > TR.LEN - 110) return;
 

@@ -45,7 +45,8 @@ export function tireSmoke(){
   let head=0,carry=0,prev=null;
   const reset=()=>{for(const q of pool)q.life=0;geo.instanceCount=0;mesh.visible=false;prev=null;carry=0};
   reset();
-  function step(p,dt,slope){
+  // half: metres from the middle of the car to a rear wheel
+  function step(p,dt,slope,half){
     const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw);
     const now={x:p.x-sn*1.32,z:p.z-cs*1.32,y:p.y+.13-slope*1.32,sn,cs};
     const amount=p.off?0:p.smoke;
@@ -56,8 +57,8 @@ export function tireSmoke(){
         const a=prev||now,t=Math.max(0,1-(carry-1)/(dt*rate));
         for(const side of [-1,1]){
           const q=pool[head++%count],rnd=Math.random;
-          q.x=a.x+(now.x-a.x)*t+side*.98*(a.cs+(cs-a.cs)*t);
-          q.z=a.z+(now.z-a.z)*t-side*.98*(a.sn+(sn-a.sn)*t);
+          q.x=a.x+(now.x-a.x)*t+side*half*(a.cs+(cs-a.cs)*t);
+          q.z=a.z+(now.z-a.z)*t-side*half*(a.sn+(sn-a.sn)*t);
           q.y=a.y+(now.y-a.y)*t;
           q.vx=sn*p.u*.12+side*cs*.85+(rnd()-.5)*1.6;
           q.vz=cs*p.u*.12-side*sn*.85+(rnd()-.5)*1.6;

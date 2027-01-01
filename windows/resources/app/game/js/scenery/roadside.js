@@ -159,7 +159,8 @@ export function addLamps({ M, scene, along, paint, light, castSolid }) {
 
   const glow = TX.glow(), pool = new T.PlaneGeometry(15, 24).rotateX(-Math.PI / 2);
   const pools = new T.InstancedMesh(pool, new T.MeshBasicMaterial({ ...addLight({ map: glow, color: new T.Color(.16, .115, .07).multiplyScalar(M.lamps) }), fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), lamps.length);
-  lamps.forEach(({ s, side }, i) => pools.setMatrixAt(i, along(s, 6 * side, .035)));
+  const tilt = new T.Matrix4(); // lies on the road, also uphill
+  lamps.forEach(({ s, side }, i) => pools.setMatrixAt(i, along(s, 6 * side, .035).multiply(tilt.makeRotationX(-Math.atan(TR.slopeAt(s))))));
   pools.name = 'lamp pools';
 
   const spots = lamps.flatMap(({ s, side }) => {
