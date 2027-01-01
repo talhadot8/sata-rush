@@ -48,7 +48,7 @@ export class DriverInput {
 
     const keyboard=up||down||steer!==null||!alt;
     const c=keyboard?{src:'keys',steer:steer??0,gas:+(up&&!down),brake:+down}:{...alt};
-    c.level=keyboard?level:50;
+    c.level=keyboard?level:100;
     c.radius=radius;
     c.handbrake=handbrake;
     if(handbrake){

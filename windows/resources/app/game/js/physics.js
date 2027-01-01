@@ -1,6 +1,8 @@
 // SI units. Body +u forwards (+Z), +v left (+X), positive yaw turns left.
 import * as TR from './track.js';
+import { GRIP } from './states.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const mix=(a,b,t)=>a+(b-a)*t;
 const blend=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const follow=(a,b,rate,h)=>a+clamp(b-a,-rate*h,rate*h);
 
@@ -9,21 +11,26 @@ const follow=(a,b,rate,h)=>a+clamp(b-a,-rate*h,rate*h);
 export const VEHICLE=Object.freeze({
   mass:1500, inertia:2300, cgHeight:.46, frontArm:1.485, rearArm:1.315,
   trackWidth:1.952, wheelRadius:.384, gravity:9.81,
-  radius:3.4, minRadius:3.1, maxRadius:6, steerTime:.15, centreTime:.115,
-  lowSpeed:4, dynamicSpeed:9, turnAccel:21, steerReserve:.12,
+  radius:3.4, minRadius:3.1, maxRadius:6, steerTime:.2, steerTimeFast:.36, centreTime:.2, steerRate:5,
+  lowSpeed:4, dynamicSpeed:9, turnAccel:21, turnAccelFast:13, steerReserve:.12, steerReserveFast:.025,
   engineForce:17250, power:560000, topSpeed:88, reverseSpeed:7, reverseForce:7500,
   throttleRise:5, throttleFall:10, coast:1.4, drag:.78, rolling:180,
   brakeForce:19000, brakeSpeedForce:125, brakeRate:9, reverseDelay:.18, handbrakeRate:12, lockedGrip:.66, downforce:.85,
   longitudinal:2.6, lateral:2.15, frontGrip:1, rearGrip:1.09, shoulder:.53,
-  frontStiffness:13, rearStiffness:16, slipStiffness:12, yawDamping:1.1, loadSensitivity:.36,
-  brakeYawDamping:.8, slipDamping:5, speedDamping:.12, lowTurnThrottle:.97, highTurnThrottle:.39, powerFadeStart:22, powerFadeEnd:28,
+  frontStiffness:13, rearStiffness:16, slipStiffness:12, yawDamping:1.1, loadSensitivity:.25,
+  brakeYawDamping:1.2, slideDamping:7, travelSmoothing:8, lowTurnThrottle:.97, highTurnThrottle:.39, powerFadeStart:22, powerFadeEnd:28,
+  // Brake tap and handbrake slides. Angles in radians, speeds in m/s.
+  drift:Object.freeze({
+    shortestTap:.04, longestTap:.3, kick:.35, entrySteer:.7, handbrakeSteer:.35, entrySpeed:11, exitSpeed:8, exitSlip:.09, exitHit:.3,
+    slowAngle:.6, fastAngle:.38, slow:15, fast:65, handbrakeAngle:.08, coastShare:.1,
+    frontGrip:1.15, rearGrip:.74, rearGripFast:.84, rearStiffness:7, powerFloor:.35, yawDamping:.6, loosen:9, recover:3,
+    angleGain:5, swingOut:1.2, swingBack:.7, swingCounter:.5, turnGain:.5, leanOut:.01, leanIn:.2, lock:.7
+  }),
   substeps:2, hz:120
 });
 const VCFG=VEHICLE, {mass:M,gravity:G,frontArm:LA,rearArm:LB,inertia:IZ}=VCFG, WB=LA+LB;
-export function steeringProfile(level) {
-  const n=clamp(+level||50,1,100);
-  return {gain:n<50?.35+.65*(n-1)/49:1+1.4*(n-50)/50+4*((n-50)/50)**4};
-}
+// Keyboard sensitivity 1 to 100. The default, 75, steers at the times in VEHICLE.
+export const steeringGain=level=>2**((clamp(+level||75,1,100)-75)/35);
 export function wheelAngle(steer,side){
   // Ackermann: positive side is the left front wheel.
   const k=Math.tan(steer)/WB;
@@ -36,18 +43,17 @@ function drag(sp){return (VCFG.drag*sp*sp+VCFG.rolling*Math.min(1,sp))/M}
 
 // Each axle shares one friction budget between driving or braking and cornering.
 // A locked tyre slides: its friction points against the travel, whatever the steering.
-function axle(out, demand, normal, mu, angle, rear, lock, u){
+function axle(out, demand, normal, mu, angle, grip, stiffness, restLoad, lock, u){
   const maxX=normal*mu*VCFG.longitudinal;
   // Sublinear load response approximates load-sensitive cornering stiffness.
-  const staticLoad=M*G*(rear?LA:LB)/WB;
-  const effectiveLoad=staticLoad+(normal-staticLoad)*VCFG.loadSensitivity;
-  const maxY=effectiveLoad*mu*VCFG.lateral*(rear?VCFG.rearGrip:VCFG.frontGrip);
+  const effectiveLoad=restLoad+(normal-restLoad)*VCFG.loadSensitivity;
+  const maxY=effectiveLoad*mu*VCFG.lateral*grip;
   const use=clamp(demand/maxX,-1,1);
   const cap=maxY*Math.sqrt(1-use*use);
   const rolling=1-lock,sliding=lock*VCFG.lockedGrip;
   out.slip=rolling*use/VCFG.slipStiffness-lock;
   out.x=rolling*use*maxX-sliding*maxX*Math.cos(angle)*Math.sign(u);
-  out.y=-rolling*cap*Math.tanh((rear?VCFG.rearStiffness:VCFG.frontStiffness)*angle)-sliding*maxY*Math.sin(angle);
+  out.y=-rolling*cap*Math.tanh(stiffness*angle)-sliding*maxY*Math.sin(angle);
   out.use=Math.hypot(out.x/maxX,out.y/maxY);
 }
 
@@ -55,8 +61,8 @@ export class Player {
   constructor(){this.prog=0;}
   reset(s,lat){
     const p=TR.at(s,lat);
-    Object.assign(this,p,{yaw:TR.yawAt(s),u:0,v:0,r:0,steer:0,gas:0,brake:0,ax:0,ay:0,
-      handbrake:0,smoke:0,wheelSpin:1,slip:0,
+    Object.assign(this,p,{yaw:TR.yawAt(s),u:0,v:0,r:0,beta:0,travelTurn:0,wheel:0,steer:0,gas:0,brake:0,ax:0,ay:0,
+      state:GRIP,loose:0,kick:0,brakeTime:0,slideSide:0,handbrake:0,smoke:0,wheelSpin:1,slip:0,
       wallAge:1,wallPulse:0,wallSide:0,rearSlip:0,drifting:false,hit:0,off:false,stuck:0,wrong:0,
       front:{},rear:{},frontRotation:0,rearRotation:0});
     this.loc=TR.locate(this.x,this.z);
@@ -84,26 +90,44 @@ export class Player {
     this.handbrake=follow(this.handbrake,+!!c.handbrake,VCFG.handbrakeRate,dt);
     return pedal;
   }
-  turnWheels(dt,c,sp,beta,mu){
+  // A short brake tap or any pull of the handbrake opens a moment in which
+  // steering starts a slide. Holding the brake only brakes.
+  watchKick(dt,c){
+    const D=VCFG.drift;
+    const tapped=!c.brake&&this.brakeTime>D.shortestTap&&this.brakeTime<D.longestTap;
+    this.kick=tapped||c.handbrake?D.kick:Math.max(0,this.kick-dt);
+    this.brakeTime=c.brake?this.brakeTime+dt:0;
+  }
+  // The steering wheel moves at hand speed, slower when the car is fast.
+  turnWheel(dt,c,sp){
+    const P=VCFG,dir=clamp(c.steer||0,-1,1);
+    const time=dir?mix(P.steerTime,P.steerTimeFast,blend(sp,12,60)):P.centreTime;
+    const crossing=dir*this.wheel<0?1.65:1;
+    this.wheel=follow(this.wheel,dir,crossing*steeringGain(c.level)/time,dt);
+  }
+  turnFrontWheels(dt,c,sp,mu){
     const P=VCFG;
-    const dir=clamp(c.steer||0,-1,1);
     const radius=clamp(+c.radius||P.radius,P.minRadius,P.maxRadius);
-    const envelope=Math.atan(WB*P.turnAccel*mu/Math.max(1,sp*sp))+P.steerReserve*(1-.42*blend(sp,32,80));
-    const catchSlide=dir*beta<0?Math.min(.28,Math.abs(beta)):0;
+    const envelope=Math.atan(WB*mix(P.turnAccel,P.turnAccelFast,blend(sp,35,80))*mu/Math.max(1,sp*sp))+mix(P.steerReserve,P.steerReserveFast,blend(sp,25,75));
+    const catchSlide=this.wheel*this.beta<0?Math.min(.28,Math.abs(this.beta)):0;
     const limit=Math.min(Math.atan(WB/radius),envelope+catchSlide);
-    const rate=limit*steeringProfile(c.level).gain/(dir?P.steerTime:P.centreTime);
-    this.steer=follow(this.steer,-dir*limit,rate*(dir*this.steer>0?1.65:1),dt);
+    this.steer=follow(this.steer,this.state.wheelTarget(this,limit),P.steerRate,dt);
   }
   // One tyre model for throttle, brakes, handbrake and reverse.
   step(dt,c){
     const P=VCFG,L=this.loc,u=this.u,v=this.v,r=this.r,sp=Math.abs(u);
-    const speed=Math.hypot(u,v),beta=Math.atan2(v,Math.max(sp,1));
+    const speed=Math.hypot(u,v),beta=Math.atan2(v,Math.max(sp,1)),D=P.drift;
+    this.beta=beta;
     this.off=Math.abs(L.lat)>TR.HALF+1.1;
     const mu=(TR.map.grip||1)*(c.grip||1)*(this.off?P.shoulder:1);
 
-    // 1. Pedals and front wheels follow the driver.
+    // 1. Pedals and steering follow the driver, the state decides what the front wheels do.
     const pedal=this.pedals(dt,c);
-    this.turnWheels(dt,c,sp,beta,mu);
+    this.watchKick(dt,c);
+    this.turnWheel(dt,c,sp);
+    this.state=this.state.next(this,c);
+    this.loose=follow(this.loose,this.state.loose,this.state.loose?D.loosen:D.recover,dt);
+    this.turnFrontWheels(dt,c,sp,mu);
     const delta=this.steer,co=Math.cos(delta),si=Math.sin(delta);
 
     // 2. Load on each axle: weight transfer plus downforce.
@@ -114,7 +138,8 @@ export class Player {
     const grade=sp>.15?G*TR.slopeAt(L.s)*Math.cos(this.yaw-TR.yawAt(L.s)):0;
     const resistance=Math.sign(u)*(drag(sp)+(this.off?.16*Math.max(0,sp-12):0))+grade;
     // Retain launch torque in tight bends, reserve grip for lateral loads at speed.
-    const floor=P.lowTurnThrottle+(P.highTurnThrottle-P.lowTurnThrottle)*blend(sp,P.powerFadeStart,P.powerFadeEnd);
+    const gripFloor=mix(P.lowTurnThrottle,P.highTurnThrottle,blend(sp,P.powerFadeStart,P.powerFadeEnd));
+    const floor=mix(gripFloor,D.powerFloor,this.loose);
     const cornering=Math.sqrt(Math.max(floor**2,1-(this.ay/(G*mu*P.lateral))**2));
     const throttle=this.gas*(1-this.brake)*(1-this.handbrake)*cornering;
     const backing=c.reverse||u<0;
@@ -129,16 +154,22 @@ export class Player {
     // 4. Tyre forces. The handbrake locks the rear axle only.
     const af=Math.atan2(v+LA*r,Math.max(1,sp))-delta;
     const ar=Math.atan2(v-LB*r,Math.max(1,sp));
-    axle(this.front,fx*(1-rearLoad),weight*(1-rearLoad),mu,af,false,0,u);
-    axle(this.rear,fx*rearLoad,weight*rearLoad,mu,ar,true,this.handbrake,u);
+    axle(this.front,fx*(1-rearLoad),weight*(1-rearLoad),mu,af,mix(P.frontGrip,D.frontGrip,this.loose),P.frontStiffness,M*G*LB/WB,0,u);
+    const rearGrip=mix(P.rearGrip,mix(D.rearGrip,D.rearGripFast,blend(sp,D.slow,D.fast)),this.loose);
+    const rearStiffness=mix(P.rearStiffness,D.rearStiffness,this.loose);
+    axle(this.rear,fx*rearLoad,weight*rearLoad,mu,ar,rearGrip,rearStiffness,M*G*LA/WB,this.handbrake,u);
     const fyF=this.front.y*co+this.front.x*si;
     const fyR=this.rear.y;
     const ax=(this.front.x*co-this.front.y*si+this.rear.x)/M-resistance;
     const lateral=(fyF+fyR)/M;
-    // Dissipative yaw torque increases as rear slip builds. It cannot add
-    // angular energy, command a heading or steer toward the track.
-    const damping=P.yawDamping+blend(Math.abs(beta),.04,.16)*(P.slipDamping+sp*P.speedDamping)+(this.brake+this.handbrake)*P.brakeYawDamping;
-    const yawRate=r+((LA*fyF-LB*fyR)/IZ-damping*r)*dt;
+    // Yaw damping calms the car down. Most of it works on the difference between
+    // how fast the nose turns and how fast the travel turns, so it stops a snap
+    // without resisting a steady corner.
+    const travelTurn=(lateral*u-ax*v)/Math.max(1,speed*speed);
+    this.travelTurn+=(travelTurn-this.travelTurn)*(1-Math.exp(-dt*P.travelSmoothing));
+    const calm=P.yawDamping+(this.brake+this.handbrake)*P.brakeYawDamping;
+    const damping=mix(calm,D.yawDamping,this.loose)*r+(1-this.loose)*P.slideDamping*(r-this.travelTurn);
+    const yawRate=r+((LA*fyF-LB*fyR)/IZ-damping)*dt;
 
     // 5. Rotate the velocity vector into the new body frame. This preserves
     // kinetic energy exactly in the absence of forces.
@@ -174,9 +205,9 @@ export class Player {
     this.rearSlip=Math.abs(ar)*dynamic;
     this.slip=clamp((Math.max(Math.abs(af),Math.abs(ar))-.09)*6,this.handbrake*.6,1)*dynamic;
     this.wheelSpin=1+this.rear.slip;
-    this.drifting=this.rearSlip>.12&&Math.abs(beta)>.1&&this.u>6&&this.hit<.05;
+    this.drifting=this.rearSlip>.15&&Math.abs(beta)>.14&&this.u>6&&this.hit<.05;
 
-    const scrub=clamp((this.rearSlip-.11)*6,this.handbrake*.5,1);
+    const scrub=clamp((this.rearSlip-.14)*6,this.handbrake*.5,1);
     const heat=this.off?0:scrub*blend(sp,6,13);
     this.smoke+=(heat-this.smoke)*(1-Math.exp(-dt*13));
   }

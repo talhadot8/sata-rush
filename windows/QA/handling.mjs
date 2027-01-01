@@ -67,6 +67,26 @@ for(const kmh of [6,45,85,180,280])for(const key of ['a','d']){
  assert(!t.p.drifting)
  t.up(key);t.run(.4);near(t.p.steer,0)
 }
+// Steering builds up over time, more slowly at speed, and stays calm when fast.
+{
+ const buildUp=kmh=>{const t=rig(kmh);t.down('a');t.until(p=>p.wheel<=-1,1);return t.time}
+ const slow=buildUp(40),fast=buildUp(280)
+ between(slow,.15,.3,'time to full steering at 40 km/h');between(fast,.3,.5,'time to full steering at 280 km/h')
+ const t=rig(280)
+ let most=0
+ t.each=p=>{most=Math.max(most,Math.abs(p.r*p.u)/C.gravity)}
+ t.down('w','a');t.run(1.5)
+ assert(most<2.2,'cornering at 280 km/h: '+most+' g')
+ const nudge=rig(250)
+ nudge.down('w','a');nudge.run(.1);nudge.up('a');nudge.run(1)
+ between((nudge.p.yaw-nudge.yaw)*deg,.2,1.2,'heading after a 0.1 s tap at 250 km/h')
+ near(nudge.p.r,0,.002);near(slip(nudge.p),0,.1)
+}
+// The sensitivity slider spans slow to quick.
+{
+ const turned=level=>{const t=rig(120);t.level=level;t.down('a');t.run(.15);return t.p.yaw-t.yaw}
+ assert(turned(1)<turned(50)&&turned(50)<turned(75)&&turned(75)<turned(100))
+}
 console.log('Turning radius and steering passed')
 
 // ---- Brakes
@@ -105,6 +125,66 @@ for(const kmh of [80,120,180,240])for(const key of ['a','d']){
  assert(!t.p.drifting)
 }
 console.log('Brake release and braking in a corner passed')
+
+// ---- Slides
+const flick=(kmh,key,side,tap=.12)=>{
+ const t=rig(kmh)
+ t.down('w',side);t.run(.35);t.down(key);t.run(tap);t.up(key)
+ return t
+}
+for(const kmh of [60,80,120,160,200,260])for(const key of ['s',' ']){
+ const ends=[]
+ for(const side of ['a','d']){
+  const t=flick(kmh,key,side),start=speed(t.p),dir=side==='a'?1:-1
+  let peak=0,least=90,turned=0
+  t.each=p=>{
+   const angle=-dir*slip(p)
+   peak=Math.max(peak,angle)
+   if(t.time>1.3)least=Math.min(least,angle)
+   turned=Math.max(turned,Math.abs(p.r))
+  }
+  t.run(3)
+  between(peak,15,35,`slide from ${kmh} with "${key}"`)
+  assert(least>15,'the throttle must hold the slide, not '+least)
+  assert(turned*deg<130&&speed(t.p)>start*.8)
+  assert(t.p.drifting&&t.p.smoke>.3&&t.marks.count>10)
+  if(side==='a')console.log(String(kmh).padStart(3),key==='s'?'S tap    ':'Space tap','peak',peak.toFixed(1)+' deg, held',least.toFixed(1)+' deg,',start.toFixed(0),'->',speed(t.p).toFixed(0)+' km/h after 3 s')
+
+  // Let go of the wheel: straight within a second, no swing to the other side.
+  let over=0,jump=0,last=t.p.r
+  t.each=p=>{over=Math.max(over,dir*slip(p));jump=Math.max(jump,Math.abs(p.r-last));last=p.r}
+  t.up(side);t.run(1)
+  assert(Math.abs(slip(t.p))<2&&Math.abs(t.p.r)*deg<6&&over<2,`exit from ${kmh}: ${slip(t.p)}, ${t.p.r*deg}, ${over}`)
+  assert(jump*deg<5.5&&!t.p.drifting,'turn rate jumps '+jump*deg)
+  ends.push([slip(t.p)*dir,t.p.r*dir,t.p.u,(t.p.yaw-t.yaw)*dir])
+ }
+ ends[0].forEach((x,i)=>near(x,ends[1][i],1e-6))
+}
+for(const side of ['a','d']){
+ const other=side==='a'?'d':'a',dir=side==='a'?1:-1
+ const counter=flick(120,' ',side)
+ counter.run(1);counter.up(side);counter.down(other)
+ counter.until(p=>Math.abs(slip(p))<3,2.5);counter.up(other);counter.run(.8)
+ assert(Math.abs(slip(counter.p))<2&&Math.abs(counter.p.r)*deg<5)
+ const lift=flick(120,' ',side)
+ lift.run(1);lift.up('w');lift.run(1);assert(Math.abs(slip(lift.p))<8&&!lift.p.drifting)
+ const held=rig(120)
+ held.down('w',side,' ');let angle=0
+ held.each=p=>{angle=Math.max(angle,Math.abs(slip(p)))}
+ held.run(1.5);between(angle,25,40,'handbrake held');assert((held.p.yaw-held.yaw)*dir>0)
+ const quick=rig(160)
+ quick.down('w',side,' ');quick.run(.05);quick.up(' ');quick.run(1);assert(Math.abs(slip(quick.p))>15)
+ const chain=flick(120,' ',side)
+ chain.run(1);chain.up(side);chain.down(other);chain.run(.6);chain.down(' ');chain.run(.1);chain.up(' ');chain.run(1)
+ between(dir*slip(chain.p),15,35,'linked slide to the other side')
+}
+// No slide without a tap, without steering or at walking pace.
+for(const [kmh,keys,tap] of [[120,['w','a'],''],[120,['w'],' '],[30,['w','a'],' ']]){
+ const t=rig(kmh)
+ t.down(...keys);t.run(.35);if(tap)t.down(tap);t.run(.1);t.up(tap);t.run(1)
+ assert(!t.p.drifting&&t.p.state.loose===0)
+}
+console.log('Slide entry, hold, exit and linking passed')
 
 // ---- Reverse
 {
@@ -158,6 +238,8 @@ console.log('Reverse and key handling passed')
  const t=rig(120)
  t.p.shoulder=true;t.p.loc.lat=9;t.down('w','a');t.run(1.5)
  assert(t.p.off&&!t.p.drifting&&Math.abs(slip(t.p))<12)
+ t.down(' ');t.run(.12);t.up(' ');t.run(2);between(Math.abs(slip(t.p)),12,38,'slide on the shoulder')
+ t.up('a');t.run(1.2);assert(Math.abs(slip(t.p))<3)
  const road=stopFrom(100,'s'),dirt=rig(100)
  dirt.p.shoulder=true;dirt.p.loc.lat=9;dirt.down('s');dirt.until(p=>speed(p)<.01,8)
  assert(dirt.time>road.time*1.3)
@@ -168,39 +250,55 @@ console.log('Reverse and key handling passed')
  console.log('Shoulder, barrier and car contact passed')
 }
 
-// ---- A simple keyboard driver against the rivals, one lap of every map
+// ---- Two simple keyboard drivers against the rivals, one lap of every map.
+// One keeps to grip, the other flicks the car into every corner with Space.
 const limits=m=>{
  const grip=m.grip||1,v=Float32Array.from(T.K,k=>Math.min(C.topSpeed,Math.sqrt(13*grip/Math.max(Math.abs(k),1e-4))))
  for(let n=2*T.N;n>0;n--){const i=T.idx(n);v[i]=Math.min(v[i],Math.sqrt(v[T.idx(n+1)]**2+2*9*grip*T.STEP))}
  return v
 }
+// Steers by where the car is going, not by where the nose points.
 function drive(t,limit){
  const {p,d}=t,key=(k,on)=>{if(on!==d.held.has(k))d.event(k,on)}
  const pace=Math.hypot(p.u,p.v),q=T.at(p.loc.s+8+.45*pace,0),dx=q.x-p.x,dz=q.z-p.z
- const off=T.wrapA(Math.atan2(dx,dz)-p.yaw-.5*Math.atan2(p.v,Math.max(5,p.u)))
- const need=2*Math.sin(off)/Math.hypot(dx,dz)*pace-p.r
+ const off=T.wrapA(Math.atan2(dx,dz)-p.yaw-Math.atan2(p.v,Math.max(5,p.u)))
+ const need=2*Math.sin(off)/Math.hypot(dx,dz)*pace-p.travelTurn
  const allowed=limit[T.idx(Math.round((p.loc.s+pace*.12)/T.STEP))]
  key('a',need>.06);key('d',need<-.06);key('s',pace>allowed*1.03);key('w',pace<allowed)
 }
-for(const m of MAPS){
+function lap(m,slides){
  const t=rig(0,m,-51),field=Array.from({length:5},(_,i)=>new Rival(i)),limit=limits(m)
  field.forEach((r,i)=>r.reset(-9-i*8.5,i%2?3:-3))
- let hits=0,touching=false,mine=0
+ let hits=0,touching=false,mine=0,sliding=0
  const finish=field.map(()=>0)
  while(!mine||finish.includes(0)){
   drive(t,limit)
+  if(slides)flickIntoCorner(t)
   const c=t.d.sample(1/120,t.p,LEVEL,C.radius)
   advanceCar(t.p,c,field,[],true,true)
   t.time+=1/120
   if(t.p.hit>.05&&!touching)hits++
   touching=t.p.hit>.05
+  sliding+=t.p.drifting/120
   if(!mine&&t.p.prog>=T.LEN)mine=t.time
   field.forEach((r,i)=>{if(!finish[i]&&r.prog>=T.LEN)finish[i]=t.time})
   assert(t.time<240,m.id+': a lap takes too long')
  }
- assert(hits<=2,m.id+': '+hits+' wall hits')
- between(mine/Math.min(...finish),.85,1.03,m.id+' lap against the fastest rival')
- console.log(m.id.padEnd(7),'keyboard driver',mine.toFixed(1)+' s, rivals',Math.min(...finish).toFixed(1),'to',Math.max(...finish).toFixed(1)+' s, wall hits',hits)
+ return {hits,mine,sliding,best:Math.min(...finish),worst:Math.max(...finish)}
+}
+function flickIntoCorner(t){
+ const {p,d}=t,corner=Math.abs(T.curvAt(p.loc.s+p.u*.3))>.01
+ if(corner&&!p.state.loose&&Math.abs(p.wheel)>.4&&t.time-(t.flicked??-9)>1)t.flicked=t.time
+ d.event(' ',t.time-(t.flicked??-9)<.1)
+}
+for(const m of MAPS){
+ const grip=lap(m,false),slide=lap(m,true)
+ for(const r of [grip,slide]){
+  assert(r.hits<=2,m.id+': '+r.hits+' wall hits')
+  between(r.mine/r.best,.85,1.04,m.id+' lap against the fastest rival')
+ }
+ assert(slide.sliding>1)
+ console.log(m.id.padEnd(7),'grip',grip.mine.toFixed(1)+' s, sliding',slide.mine.toFixed(1)+` s (${slide.sliding.toFixed(0)} s sideways), rivals`,grip.best.toFixed(1),'to',grip.worst.toFixed(1)+' s, wall hits',grip.hits,slide.hits)
 }
 
 // ---- Random keys in traffic

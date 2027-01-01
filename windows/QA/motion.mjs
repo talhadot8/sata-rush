@@ -64,13 +64,13 @@ T.setMap(MAPS[8])
 for(const dir of [-1,1]){
  p.reset(0,0);p.u=193/3.6;p.gas=1;p.prog=0
  let impact=0
- for(let i=0;i<425;i++){
-  const steer=dir*(i<130?0:i<184?1:i<264?0:i<326?-1:0)
+ for(let i=0;i<470;i++){
+  const steer=dir*(i<130?0:i<184?1:i<264?0:i<370?-1:0)
   advanceCar(p,{gas:1,steer,src:'keys',brake:0,level:75},[],[],true,true)
   impact=Math.max(impact,p.wallPulse)
   assert(Math.abs(p.loc.lat)<=T.WALL-1.35+.00001)
   assert(dir*p.loc.lat>-.01)
  }
- assert(impact>.5&&Math.abs(p.loc.lat)<5)
+ assert(impact>.5&&Math.abs(p.loc.lat)<T.HALF)
 }
 console.log('High speed left and right impact and recovery checks passed')

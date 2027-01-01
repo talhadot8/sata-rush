@@ -63,39 +63,23 @@ try:
   for key in ['ArrowUp','w']:
    k.press('r');reset(p)
    k.down(key);k.down('Space')
-   for i in range(36):
-    state=tick(p,.05)
-    if i==34:assert state[0]>0
-   assert state[0]==0,state
-   k.up('Space')
-   state=tick(p,1/60)
-   print(key,'first frame after release',state[0])
-   assert state[0]>0 and state[3]==0
-   k.press('r');reset(p);k.down('Space')
    for i in range(10):state=tick(p,.05)
    k.up('Space')
-   v=tick(p,1/60)
-   print(key,'mid-stop',state[0],'->',v[0])
-   assert v[0]>state[0] and v[3]==0
+   for i in range(4):v=tick(p,.05)
+   print(key,'handbrake',state[0],'-> released',v[0])
+   assert state[0]<95 and v[0]>state[0] and v[3]==0
    k.up(key)
-  k.press('r');reset(p,218,86);k.down('w');k.down('d');k.down('Space')
-  smoke=0;impact=0
-  for i in range(44):
-   if i==9:k.up('d')
-   if i==10:k.up('Space')
-   if i==11:k.down('d')
-   state=tick(p,.05);smoke=max(smoke,state[2]);impact=max(impact,state[1])
-  print('Steering released before Space',state[0],state[3],smoke,impact)
-  assert state[0]>65 and state[3]==0 and smoke>.06 and impact==0
-  print('Trails',p.evaluate("game.trails.count"))
-  assert p.evaluate("game.trails.count")>0
-  k.up('w');k.up('d')
-  k.press('r');reset(p,218,85);k.down('ArrowUp');k.down('ArrowRight');k.down('Space')
-  for i in range(8):state=tick(p,.05)
-  print('Drift pose',state,p.evaluate("game.hero.wheelAngle(1)"))
-  assert p.evaluate("game.player.drifting&&game.hero.wheelAngle(-1)<game.hero.wheelAngle(1)")
-  p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
-  k.up('Space');k.up('ArrowRight');k.up('ArrowUp')
+  for brake in ['Space','s']:
+   k.press('r');reset(p,218,85);k.down('ArrowUp');k.down('ArrowRight')
+   for i in range(6):tick(p,.05)
+   k.down(brake);tick(p,.05);tick(p,.05);k.up(brake)
+   for i in range(10):state=tick(p,.05)
+   print(brake,'slide',state,p.evaluate("game.trails.count"))
+   assert p.evaluate("game.player.drifting&&!document.querySelector('#slide').hidden&&game.trails.count>0") and state[2]>.3
+   # The front wheels countersteer while the car slides to the right.
+   assert p.evaluate("game.hero.wheelAngle(1)")>0
+   if brake=='Space':p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
+   k.up('ArrowRight');k.up('ArrowUp')
   k.press('r');reset(p,55,40)
   for a in ['a','ArrowLeft','d','ArrowRight']:
    k.down(a);k.down(a);state=tick(p,.05);k.up(a)
