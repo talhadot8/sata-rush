@@ -1,0 +1,97 @@
+SaTa Rush 3.9  |  Windows portable edition
+
+Extract the entire ZIP to a new folder. Open SaTa Rush.exe and keep the
+resources folder alongside it. Your original installation can stay in place.
+
+Changes in 3.9
+
+Motion blur is slightly stronger. Press B to toggle it as before.
+Above 200 km/h the body vibrates subtly. A barrier strike causes a small
+rebound and a brief suspension movement. Braking and drift remain as in 3.8.
+
+Changes in 3.8
+
+The brakes, Space turns and drift recovery use the 3.5 calibration.
+Select Graphite and blue for the reference F2 silver or V16 deep graphite
+finish. The other paint choices still work.
+
+Graphics in 3.7
+
+Try Neon City, Midnight Quay or Switchyard for new brick storefronts,
+balconies, glowing shop signs and sidewalks. All tracks have worn asphalt,
+dirt shoulders and illuminated race signage. 
+
+How to play
+
+W / Up           Accelerate
+A / D or arrows  Steer
+S / Down         Regular brake, then reverse
+Space            Full stop on a straight. Use with steering for a sharp turn.
+R                Return to track
+P / Escape       Pause
+C / M            Camera / sound
+B                Toggle motion blur (also available while paused)
+
+Motion blur starts above 35 km/h and increases towards the edges of
+the screen as you accelerate. The setting is saved on this computer.
+
+Stopping and drifting
+
+Hold Up or W and press Space to brake. Let go of Space to accelerate
+immediately, even after a full stop. Keep the accelerator held.
+With no accelerator input, a tap of Space on a straight still brakes
+to a stop. Press Up or W to accelerate again.
+
+Use Space with Left or Right (A or D) for a sharper turn with less
+sideways slip. Either key can go down first. Try a 0.2 to 0.4 second
+pull at the start of a bend. Release Space as you enter the corner,
+then release the steering key as you line up with the exit. Holding
+Space still brings the car to a stop.
+
+The Space handbrake now uses arcade braking. At racing speed a full
+pull stops the car within about 1.80 seconds. At 100 km/h on a flat
+straight that takes about 24.9 metres. Slower stops may finish sooner.
+When turning, the rear tyres slide first and the braking gets stronger
+if you keep holding Space. A drifting stop travels farther. The regular
+S brake and reverse controls still work as before.
+
+Keyboard sensitivity and turning radius
+
+Set sensitivity from 1 to 100 in the menu or pause screen.
+50 is Normal, 75 is High (default), and 100 responds fastest.
+In Pause, adjust the low-speed radius from 3.1 to 6.0 metres.
+The default is 3.4 metres. The smaller the number, the tighter the turn.
+At higher speeds grip and steering angle determine the actual path.
+
+Handling-3.6.md is historical. Its braking and drift data are superseded.
+QA contains the automated tests and recorded results.
+
+Webcam
+Choose Play with my hand and allow camera access. Point your index finger
+up to start. Tilt it to turn. Give a thumbs-up with four fingers curled,
+then move your hand left or right across the camera view to drift. Return
+to pointing up to keep driving. A fist brakes, then reverses. Open your
+hand to coast. Camera processing runs on this device.
+
+LAN multiplayer
+Use version 3.9 on every PC. Connect all devices to the same local network.
+On the host PC, choose Multiplayer, select a player limit from 1 to 6
+(including the host), and press Host a LAN race. The host can start with
+fewer players than the limit. One driver can practise without opponents.
+On each other PC, choose Multiplayer and click the host's race or enter
+the address and port shown in the host lobby. No internet is needed.
+Select your car and paint in the main menu before joining.
+Only the host chooses the track, lap count and optional computer cars.
+The computer cars option fills the field to six, behind the human row.
+Everyone starts on the same countdown. Late joins wait for the next lobby.
+Use Back to setup for a rematch once everyone has finished. Keep the host
+running. Online room codes are a separate two-player option.
+In a solo race the original staggered starting grid is unchanged.
+
+All four player models have equal acceleration, grip and top speed.
+Computer drivers have 93.1 to 95.5 percent of player pace. They follow
+a planned cornering line and do not get a catch-up boost.
+The orange dots in the track picker mark the three new technical tracks.
+
+Editable game files are under resources/app/game. Original credits and
+licenses remain with the game.

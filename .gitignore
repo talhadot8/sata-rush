@@ -1,0 +1,32 @@
+# Installed Windows copy and generated builds
+/SaTaRush/
+node_modules/
+dist/
+build/
+*.apk
+*.aab
+
+# Android Studio and Gradle
+.gradle/
+.kotlin/
+.cxx/
+.idea/
+*.iml
+local.properties
+
+# Signing keys and local configuration
+*.jks
+*.keystore
+*.p12
+*.pfx
+.env
+.env.*
+!.env.example
+
+# Test output and local files
+__pycache__/
+*.pyc
+windows/QA/*.jpg
+*.log
+.DS_Store
+Thumbs.db

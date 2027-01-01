@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SaTa Rush 3.9</title>
+<meta name="claude:search" content="A realistic 3D car racing game steered by moving a hand in the air in front of a webcam. A finger pointing up drives, tilting it to one side turns, and a finger pointing down or a closed hand brakes, then reverses. Eleven circuits: sunset hills, neon night city, desert canyon, snowy alpine pass and palm coast. One player against computer drivers, up to six drivers on LAN, or two players online, with hand, keyboard or touch control. Also known as hand gesture racing, webcam driving game, hand tracking car game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="Race view"></canvas>
+<video id="cam" playsinline muted></video>
+
+<section class="scr loading"><h1>SaTa Rush</h1><div class="meter"><i id="bar"></i></div><p id="load-msg">Loading the cars</p></section>
+
+<section class="scr intro"><i class="bar"></i><i class="streak"></i><h1 aria-label="SaTa Rush"><b>SaTa</b> <b>Rush</b></h1><small>Press any key or tap to skip</small><i class="bar"></i></section>
+
+<section class="scr welcome"><p>Welcome to</p><h1>Talha's Game</h1><small>Press any key or tap</small></section>
+
+<section class="scr menu">
+  <h1>SaTa Rush <small>3.9</small></h1>
+  <div id="garage" role="radiogroup" aria-label="Choose car"></div>
+  <div id="maps" role="radiogroup" aria-label="Choose a map"></div>
+  <p id="map-note"></p>
+  <div class="go"><button id="play-hand" class="main">Play with my hand</button><button id="play-keys">Keyboard</button><button id="play-two">Multiplayer</button></div>
+  <p id="note" class="note" role="status">Your camera picture stays on this device.</p>
+  <div class="opts">
+    <div><span id="lp">Paint</span><div id="paints" role="radiogroup" aria-labelledby="lp"></div></div>
+    <div><span id="ll">Laps</span><div id="laps" class="seg" role="radiogroup" aria-labelledby="ll"><button role="radio" data-n="1">1</button><button role="radio" data-n="3">3</button><button role="radio" data-n="5">5</button></div></div>
+    <div><span id="lg">Graphics</span><div id="gfx" class="seg" role="radiogroup" aria-labelledby="lg"><button role="radio" data-k="auto">Auto</button><button role="radio" data-k="best">Best</button><button role="radio" data-k="fast">Fast</button></div></div>
+    <label><span>Keyboard sensitivity <output id="pct1"></output></span><input type="range" id="key1" min="1" max="100" step="1"></label>
+    <label><span>Hand sensitivity</span><input type="range" id="sens" min="0.6" max="1.8" step="0.1"></label>
+  </div>
+  <p class="keys">WASD / arrows to drive · Hold Space for a 1.8 s stop from 100 km/h · Space + left or right for a sharp turn · Keep W or ↑ held and release Space to go · C camera · B motion blur · R reset · P pause · M sound. Point up and tilt to steer, fist to brake or reverse. Give a thumbs-up and move left or right to drift.<br>Car model: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a> by Khronos Group and Unity Fan, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, modified.</p>
+</section>
+
+<section class="scr calibrate"><div class="card"><h2 id="cal-msg">Show one hand to the camera</h2><canvas id="cal-view" width="640" height="480"></canvas><ul id="signs"><li data-s="go"><svg viewBox="0 0 48 48"><path d="M24 40V8M14 18L24 8l10 10"/></svg><b>Go</b><span>finger up</span></li><li data-s="left"><svg viewBox="0 0 48 48"><path d="M36 38L13 11M12 25V10h15"/></svg><b>Left</b><span>tilt it left</span></li><li data-s="right"><svg viewBox="0 0 48 48"><path d="M12 38L35 11M36 25V10H21"/></svg><b>Right</b><span>tilt it right</span></li><li data-s="brake"><i><svg viewBox="0 0 48 48"><path d="M24 8v32M14 30l10 10 10-10"/></svg><svg viewBox="0 0 48 48"><path d="M13 23v-5a4 4 0 0 1 7-2 4 4 0 0 1 7 0 4 4 0 0 1 7 2v10c0 8-5 12-11 12S11 36 11 30c0-4 2-6 6-6h7"/></svg></i><b>Reverse</b><span>finger down or closed hand</span></li></ul><div class="meter"><i id="cal-bar"></i></div><button id="cal-cancel">Cancel</button></div></section>
+
+<section class="scr wait"><h2 id="wait-msg">Building the track</h2><button id="cancel-wait">Cancel</button></section>
+
+<section class="scr lobby"><div class="card">
+  <h2>Multiplayer</h2>
+  <label class="field"><span>Your name</span><input id="nick" maxlength="14" autocomplete="off" placeholder="Player"></label>
+  <div class="off">
+    <p class="on-checking">Checking the connection</p>
+    <p class="on-none">Open the installed game to host a LAN race.</p>
+    <p class="on-guest">Connecting to the race on this network</p>
+    <div class="on-room"><div class="row two"><button id="room-host" class="main">Online · Create</button><button id="room-join" aria-expanded="false" aria-controls="room-form">Online · Join</button></div><form id="room-form" hidden><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="Code"><button>Join</button></form><p class="pageonly">Both players open this same page. Share it with the other player first.</p><p class="apponly">Online codes support two players. LAN works offline.</p><button id="lan-open" class="apponly quiet" aria-expanded="true" aria-controls="lan">Local network · 1–6 players</button></div>
+    <div id="lan"><label class="field">Player limit, including you<select id="capacity" aria-label="Player limit"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label><button class="main" id="lan-host">Host a LAN race</button><p id="found-note">Looking for races on this network</p><div id="found"></div><form id="lan-form"><input id="addr" autocomplete="off" aria-label="Address of the other computer" placeholder="192.168.1.20:47800"><button>Join</button></form><p>Connect everyone to the same Wi-Fi or wired network.</p></div>
+  </div>
+  <div class="in">
+    <p class="hostonly invite"><span class="by-code">Room code: send it to your friend</span><span class="by-lan">Your address</span><b id="invite"></b></p>
+    <strong id="occupancy"></strong><ul id="drivers" class="seats"></ul>
+    <div class="track"><img id="mp-pic" alt="" width="160" height="90"><div><b id="mp-map"></b><span id="mp-laps"></span></div></div>
+    <div class="hostonly row"><button id="mp-prev">Previous map</button><button id="mp-next">Next map</button><button id="mp-lap">Laps</button></div>
+    <label class="hostonly inline"><span>Fill empty spots with computer cars</span><input type="checkbox" id="mp-ai" class="sw"></label>
+    <button id="lobby-hand">Use my hand</button>
+    <button id="mp-start" class="main hostonly">Start the race</button><p class="guestonly">The host starts the race.</p>
+  </div>
+  <p id="lobby-note" class="note" role="status"></p><button id="lobby-back">Back</button>
+</div></section>
+
+<section class="hud" aria-hidden="true">
+  <div class="tl"><div class="pos"><b id="place">6</b><small id="of">of 6</small></div><dl><dt>Lap</dt><dd id="lap">1/3</dd><dt>Time</dt><dd id="laptime">0:00.00</dd><dt>Best</dt><dd id="besttime">--</dd></dl></div>
+  <svg id="map"><path class="o"/><path class="i"/><g id="foes"><circle r="3.6"/><circle r="3.6"/><circle r="3.6"/><circle r="3.6"/><circle r="3.6"/></g><circle id="me" r="5.5"/></svg>
+  <div class="spd"><div class="n"><b id="speed">0</b><span><em id="gear">N</em>km/h</span></div><div class="rpm"><i id="rpm"></i></div></div>
+  <div id="brake-status"><strong id="handbrake" hidden>HANDBRAKE</strong><strong id="slide" hidden>DRIFT</strong></div><div class="ctl"><div id="pad"><canvas id="mini" width="320" height="240"></canvas><span id="hint">Driving</span></div><div class="bars"><i><u id="gas"></u></i><i class="b"><u id="brk"></u></i></div><div class="steer"><u id="st"></u></div></div>
+  <div id="count"></div><div id="toast"></div>
+</section>
+<button id="pausebtn" aria-label="Pause">Pause</button>
+
+<section class="scr pause"><div class="card"><h2>Paused</h2><button id="resume" class="main">Resume</button><button id="restart" class="solo">Restart race</button><button id="mute">Sound on</button><button id="blur-toggle" aria-pressed="true">Motion blur on</button><label><span>Keyboard sensitivity <output id="pct2"></output></span><input type="range" id="key2" min="1" max="100" step="1"></label><label><span>Low-speed turn radius <output id="radius-value"></output></span><input id="turn-radius" type="range" min="3.1" max="6" step="0.1"></label><label class="handonly"><span>Hand sensitivity</span><input type="range" id="sens2" min="0.6" max="1.8" step="0.1"></label><button id="quit">Leave race</button></div></section>
+<section class="scr finish"><div class="card"><h2 id="fin-title">Finished</h2><dl><dt>Race time</dt><dd id="fin-time"></dd><dt class="mponly" id="fin-mate-n"></dt><dd class="mponly" id="fin-mate"></dd><dt>Best lap</dt><dd id="fin-best"></dd><dt>Your record</dt><dd id="fin-rec"></dd></dl><button id="again" class="main">Race again</button><button id="fin-menu">Menu</button></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
