@@ -447,10 +447,11 @@ function handReadout(cmd) {
   $('pad').classList.toggle('lost', cmd?.src === 'lost');
 }
 function hud(dt, cmd) {
-  const act = playing() || S.phase === 'finish', gas = player.gas * (1 - player.handbrake), e = sound.drive(player.u, gas, player.slip, player.off, act);
+  const act = playing() || S.phase === 'finish', gas = player.gas * (1 - player.handbrake), { rpm, gear } = player.drivetrain;
+  sound.drive(player, act);
   if (!act) return;
 
-  move('rpm', 'scaleX', clamp(e.rpm, 0, 1));
+  move('rpm', 'scaleX', clamp(rpm / VEHICLE.engine.limiter, 0, 1));
   move('gas', 'scaleY', gas);
   move('brk', 'scaleY', Math.max(player.brake, player.handbrake));
   const steer = Math.round((cmd?.steer || 0) * 200) / 4;
@@ -461,7 +462,7 @@ function hud(dt, cmd) {
   if (hudDue > 0 && dt) return;
 
   hudDue = HUD_GAP;
-  readouts(e.gear);
+  readouts(gear);
   minimap();
 }
 
