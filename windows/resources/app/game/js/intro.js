@@ -5,7 +5,7 @@ const ease = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); ret
 const CUTS = [0, 2, 3.2, 4.4, 6, 9.2]; // when each shot starts, and the end
 export function intro({ hero, foes, studio, getWorld, camera, post, sound, root, inStudio, onEnd }) {
   let t = 0, shot = -1, on = false, s = 0; const look = new T.Vector3(), beat = (a, b) => ease(a, b, t), key = studio.userData.key, power = key.intensity, wide = () => innerWidth / innerHeight;
-  const lights = v => { hero.mats['Paint 1'].userData.lit.value = v; hero.mats.Headlight.emissiveIntensity = 4.5 * v; hero.glows.forEach(g => { g.visible = v > .3; }); };
+  const lights = v => { hero.lit = v; hero.glowing = v > .3; };
   const lens = f => { f *= wide() < 1 ? 1.7 : 1; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } }, view = (p, l, f) => { camera.up.set(0, 1, 0); camera.position.set(...p); camera.lookAt(look.set(...l)); lens(f); };
   const road = (q, lat, up) => { const p = TR.at(q, lat); return [p.x, p.y + up, p.z]; }, drive = (car, q, lat, dt, u) => car.pose({ ...TR.at(q, lat), yaw: TR.yawAt(q), pitch: { slope: -Math.atan(TR.slopeAt(q)), body: 0 }, steer: 0, dSpin: u * dt / .384, brake: 0 });
   const end = () => { if (!on) return; on = false; removeEventListener('keydown', end); removeEventListener('pointerdown', end); lights(1); key.intensity = power; studio.environmentIntensity = 1; post.u.fade.value = 1; post.u.speed.value = 0; foes.forEach(f => { f.group.visible = false; }); delete root.dataset.title; inStudio(); onEnd(); };

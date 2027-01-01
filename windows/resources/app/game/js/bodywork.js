@@ -19,7 +19,7 @@ function builder(group){
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.Float32BufferAttribute(b.vertices,3));
    g.setAttribute('normal',new T.Float32BufferAttribute(b.normals,3));g.setIndex(b.indices);
-   const o=new T.Mesh(g,m);o.castShadow=!m.transparent;o.receiveShadow=true;group.add(o);
+   group.add(new T.Mesh(g,m));
   }
  }
  function patch(m,n,k,f){
@@ -88,13 +88,13 @@ function wheels(f2){
  band(f2?rim:yellow,w+.012,.022,w+.012,0);
  finish();return g;
 }
-export function bodywork(root,car,f2){
+export function bodywork(root,mats,f2){
  const {patch,plate,rod,oval,block,loft,finish}=builder(root);
- const body=new T.MeshPhysicalMaterial({color:f2?0x8491a8:0x222938,metalness:f2?.29:.65,
-  roughness:f2?.48:.29,clearcoat:f2?.38:.83,clearcoatRoughness:f2?.32:.17,envMapIntensity:f2?.83:1.16,side:T.DoubleSide});
- root.userData.shell=body;
+ const body=new T.MeshPhysicalMaterial({metalness:f2?.29:.65,
+  roughness:f2?.48:.29,clearcoat:f2?.38:.83,clearcoatRoughness:f2?.32:.17,side:T.DoubleSide});
+ body.userData.tint='paint';
  const carbon=steel(0x141824,.38,.39),voidM=steel(0x06070b,.07,.68),trim=steel(0x555f70,.69,.28);
- const gold=steel(0xd6a335,.24,.39),silver=steel(0xc1c9d6,.74,.2),red=car.mats.Brakelight;
+ const gold=steel(0xd6a335,.24,.39),silver=steel(0xc1c9d6,.74,.2),red=mats.Brakelight;
  const glass=steel(0x142333,.55,.14);
  const led=new T.MeshStandardMaterial({color:0xf8ffff,emissive:0xbadaff,emissiveIntensity:2});
  const sides=[-1,1];
@@ -158,7 +158,7 @@ export function bodywork(root,car,f2){
   }
   loft(carbon,[[-2.19,.873,.135,.405],[-1.34,.747,.117,.486],[.04,.792,.106,.527],[1.44,.698,.132,.482],[2.289,.908,.159,.512]],.4);
   const wind=steel(0x324661,.32,.09);
-  wind.transparent=true;wind.opacity=.61;wind.depthWrite=false;
+  wind.transparent=true;
   for(const s of sides){
    // Separate centre deck, fender tops, radiused shoulders and lower flanks.
    patch(body,16,70,(u,v)=>{

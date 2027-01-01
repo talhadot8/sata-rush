@@ -1,6 +1,6 @@
 // Live reflections for the player's car: the surroundings are redrawn into a small cube, a few faces each frame.
 import * as T from 'three';
-import { LIVE } from './car.js';
+import { LIVE } from './carpaint.js';
 export function mirror(renderer) {
   const rt = new T.WebGLCubeRenderTarget(192, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), cube = new T.CubeCamera(.6, 900, rt); let face = 0, warm = 0;
   return { reset() { warm = 0; face = 0; LIVE.uLive.value = 0; },
