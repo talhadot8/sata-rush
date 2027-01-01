@@ -24,7 +24,7 @@ export class Player {
     this.push=this.side=0;
   }
   reset(s,lat,speed=0){
-    Object.assign(this,TR.at(s,lat),{yaw:TR.yawAt(s),u:speed,v:0,r:0,beta:0,travelTurn:0,sliding:0,dive:0,wheel:0,steer:0,
+    Object.assign(this,TR.at(s,lat),{yaw:TR.yawAt(s),u:speed,v:0,r:0,beta:0,travelTurn:0,sliding:0,bite:0,dive:0,wheel:0,hands:{at:0,rate:0},steer:0,
       gas:0,brake:0,handbrake:0,ax:0,ay:0,push:0,side:0,
       smoke:0,slip:0,lockup:0,wheelSpin:1,drifting:false,kerb:0,thump:0,
       wallAge:1,wallPulse:0,wallSide:0,hit:0,off:false,stuck:0,wrong:0,
@@ -98,7 +98,8 @@ export class Player {
   steerWheels(h,c,grip){
     const forward=Math.abs(this.u);
     this.beta=Math.atan2(this.v,Math.max(forward,1));
-    this.wheel=turnHands(this.wheel,h,c,forward);
+    turnHands(this.hands,h,c,forward,Math.min(1,Math.abs(this.ay)/(V.steering.corner*speedGrip(forward)*grip)));
+    this.wheel=this.hands.at;
     const range=steeringRange(forward,c.radius,grip);
     this.steer=follow(this.steer,frontWheelTarget(this.wheel,range,this.beta,this.u),V.steering.rate,h);
   }
@@ -113,12 +114,13 @@ export class Player {
       wheel.omega=wheel.slipX=wheel.slipY=wheel.forceX=wheel.forceY=wheel.along=wheel.across=wheel.scrub=wheel.use=0;
     }
   }
-  // 0 with the tail in line, 1 in a full slide. The throttle keeps the rear
-  // tyres loose, lifting or braking brings their grip back.
+  // How loose the rear tyres are in a slide. 1: the throttle keeps them spinning. Below 0: the driver has
+  // lifted and they bite, which pulls the tail back in line. With the handbrake on they do neither.
   feelSlide(h){
     const S=V.slide,angle=blend(Math.abs(this.beta),S.from,S.full)*blend(this.u,4,9);
-    const wanted=angle*(1-this.stability())*this.gas;
-    this.sliding=follow(this.sliding,wanted,wanted>this.sliding?S.build:S.recover,h);
+    const loose=angle*this.gas*(1-this.stability());
+    this.sliding=follow(this.sliding,loose,loose>this.sliding?S.build:this.gas>.5?S.recover:S.recoverLifted,h);
+    this.bite=angle*Math.max(0,1-this.gas*2)*(1-this.handbrake);
   }
   rollTyres(h,cos,sin,grip){
     const L=this.loc;
@@ -129,7 +131,7 @@ export class Player {
       const angle=wheel.front?wheelAngle(this.steer,Math.sign(wheel.left)):0;
       const co=wheel.front?Math.cos(angle):1,si=wheel.front?Math.sin(angle):0;
       const x=this.u-this.r*wheel.left,y=this.v+this.r*wheel.forward;
-      wheel.roll(h,x*co+y*si,y*co-x*si,grip*wheel.surface*(wheel.front?1:1-V.slide.rearLoss*this.sliding));
+      wheel.roll(h,x*co+y*si,y*co-x*si,grip*wheel.surface*(wheel.front?1:1-V.slide.rearLoss*this.sliding+V.slide.rearBite*this.bite));
 
       const forceX=wheel.forceX*co-wheel.forceY*si,forceY=wheel.forceX*si+wheel.forceY*co;
       push+=forceX;

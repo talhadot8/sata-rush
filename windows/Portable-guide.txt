@@ -51,8 +51,8 @@ rear wheels. Use it to throw the tail out, not to stop.
 You do the drifting. Hold the accelerator, steer into the corner and pull
 Space: a longer pull throws the tail out further. Let go of Space and steer
 the other way at once to catch it, or the car spins. Tap the countersteer key
-to hold the slide, and use the accelerator to keep it going. Straighten up by
-countersteering to the end, or press S.
+to hold the slide, and use the accelerator to keep it going. To end it,
+lift off the accelerator, countersteer to the end, or press S.
 
 Keyboard sensitivity and turning radius
 

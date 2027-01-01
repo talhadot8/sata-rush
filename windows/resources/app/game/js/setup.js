@@ -77,7 +77,7 @@ export const VEHICLE=Object.freeze({
   traction:Object.freeze({
     slip:.03, slipFast:.02,       // wheelspin it allows below slow and above fast
     slow:20, fast:33,             // m/s
-    slideFrom:.15,                // rad. Below it the throttle keeps its grip, above it holds the slide
+    slideFrom:.11,                // rad. Below it the throttle keeps its grip, above it holds the slide
     slide:.7,                     // extra wheelspin per radian of slide, so the throttle can hold it
     slideSlow:32, slideNone:50,   // m/s. Full below the first, gone above the second
     launch:1.1, reverse:.3,        // m/s of wheelspin it always allows
@@ -107,9 +107,12 @@ export const VEHICLE=Object.freeze({
   throttleRise:5, throttleFall:11, // pedal travel per second
   radius:3.4, minRadius:3.1, maxRadius:6, // m, parking turn
   steering:Object.freeze({
-    time:.13, timeFast:.24,       // s from centre to full at 40 and 220 km/h. Lower is quicker
-    centreTime:.16,
-    soft:.3, softFast:.9,        // 0 to 1, how gentle the steering is around the centre at 40 and 220 km/h
+    // How quickly the hands move, 1/s. Higher is quicker: 90% of the way takes about 3.9 divided by this.
+    turnIn:16, turnInFast:9,      // at 40 and 220 km/h
+    weight:.4,                    // share of that lost at the limit of the grip. Higher: a heavier wheel
+    release:13, releaseLoaded:16, // the wheel straightening by itself, on a straight and at the limit
+    opposite:22,                  // steering to the other side, to catch a slide
+    soft:.3, softFast:1,          // 0 to 1, how gentle the steering is around the centre at 40 and 220 km/h
     rate:6.5,                     // rad/s at the road wheels
     corner:17,                    // m/s2 the steering angle is sized for at a standstill, more with speedGrip
     reserve:.08, reserveFast:.1,  // extra angle at low and high speed
@@ -120,14 +123,15 @@ export const VEHICLE=Object.freeze({
   }),
   // In a slide the rear tyres give up part of their grip and the front ones keep it, so the car still turns.
   slide:Object.freeze({
-    from:.12, full:.26,           // rad of slide where that starts and where it is complete
-    build:8, recover:2.5,         // per second
+    from:.1, full:.22,           // rad of slide where that starts and where it is complete
+    build:8, recover:1.2, recoverLifted:6, // per second. Slow on the throttle, so one slide can swing into the next
     rearLoss:.3,                  // share of the rear grip it costs. Higher: easier to hold, slower through the corner
+    rearBite:.35,                 // extra rear grip with the throttle lifted: how firmly the car pulls itself out of a slide
     keep:.8                       // share of the speed the sliding tyres would cost that the throttle gives back
   }),
   assist:Object.freeze({
     damping:1.6, dampingFast:3.6, // 1/s below 80 and above 220 km/h, calms the nose when it turns faster than the car travels
-    slideDamping:6,               // 1/s more in a full slide. Higher: the angle changes slower, so there is time to countersteer
+    slideDamping:7,               // 1/s more in a full slide. Higher: the angle changes slower, so there is time to countersteer
     // Stability control: the foot brake ends a slide. The handbrake switches it off.
     brakeAngle:.08, brakeHelp:24, // rad, 1/s2 per rad beyond it. More help straightens the car sooner
     brakeDamping:5,               // 1/s on top of damping, stops it swinging to the other side

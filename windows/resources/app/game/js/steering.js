@@ -1,4 +1,4 @@
-// From a key to the front wheels: hands that need time and an angle that suits the speed.
+// From a key to the front wheels: hands on a wheel with weight, and an angle that suits the speed.
 import { VEHICLE } from './setup.js';
 import { speedGrip } from './tyre.js';
 const V=VEHICLE, S=V.steering, BASE=V.frontArm+V.rearArm;
@@ -14,12 +14,19 @@ export function wheelAngle(steer,side){
   const bend=Math.tan(steer)/BASE;
   return Math.atan(BASE*bend/(1-side*V.trackWidth*.5*bend));
 }
-// The driver's hands. 1 is full right.
-export function turnHands(hands,h,c,speed){
+// The driver's hands on a wheel with weight, moved in place. 1 is full right. They speed up and settle like a hand
+// does, get slower the harder the car corners, and let the tyres pull the wheel back to straight.
+// load: 0 on a straight, 1 at the limit of the grip.
+export function turnHands(hands,h,c,speed,load){
   const wanted=clamp(c.steer||0,-1,1);
-  const time=wanted?mix(S.time,S.timeFast,blend(speed,11,61)):S.centreTime;
-  const crossing=wanted*hands<0?1.6:1;
-  return follow(hands,wanted,crossing*steeringGain(c.level)/time,h);
+  const against=wanted*hands.at<0;
+  const turning=mix(S.turnIn,S.turnInFast,blend(speed,11,61))*(1-S.weight*load);
+  const quickness=steeringGain(c.level)*(against?S.opposite:wanted?turning:mix(S.release,S.releaseLoaded,load));
+
+  // A critically damped spring, solved exactly so every step size gives the same path.
+  const gap=hands.at-wanted,pull=(hands.rate+quickness*gap)*h,fade=Math.exp(-quickness*h);
+  hands.at=clamp(wanted+(gap+pull)*fade,-1,1);
+  hands.rate=(hands.rate-quickness*pull)*fade;
 }
 // Most steering angle at this speed: the corner it can hold plus the slip its tyres need.
 export function steeringRange(speed,radius,grip){
