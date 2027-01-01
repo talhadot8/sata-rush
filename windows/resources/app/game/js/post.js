@@ -1,6 +1,6 @@
 // Final picture. The scene is drawn once with multisampling at the render size. Contact shading, wet-road reflections,
 // light shafts and bloom are worked out from it at half size or less. The last pass brings it up to the size of the
-// screen and adds speed blur, film tone curve, lens flare and grain.
+// screen and adds speed blur, film tone curve, lens flare and just enough noise to hide colour steps in the sky.
 import * as T from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 export const GLOW_CAP = 1.8; // brightest light bloom may spread, 1 is white
@@ -85,9 +85,16 @@ const BLOOM_SPREAD = /* glsl */`varying vec2 u; uniform sampler2D t;
     return (textureLod(t,a,lod).rgb*s0.x+textureLod(t,vec2(b.x,a.y),lod).rgb*s1.x)*s0.y+(textureLod(t,vec2(a.x,b.y),lod).rgb*s0.x+textureLod(t,b,lod).rgb*s1.x)*s1.y; }
   void main(){ gl_FragColor=vec4(${BLOOM.map((strength, i) => `level(${i + 1}.)*${strength.toFixed(3)}`).join('+')},1.); }`;
 
+// Speed blur pulls the edges of the picture towards its centre, and leaves the player's car alone. Two rounds of eight
+// reads act like 64: the first fills the gaps the second leaves, so neither has to hide them with noise.
+const SMEAR = /* glsl */`uniform float speed,asp; uniform vec2 centre; uniform vec4 car;
+  float smear(vec2 q){ return speed*smoothstep(.10,.57,length((q-centre)*vec2(asp*.62,1.)))*smoothstep(.93,1.5,length((q-car.xy)/car.zw)); }`;
+const STREAK = /* glsl */`varying vec2 u; uniform sampler2D tDiffuse; ${SMEAR}
+  void main(){ vec2 d=(u-centre)*smear(u)*.15; vec3 c=vec3(0.); for(int i=0;i<8;i++) c+=min(texture2D(tDiffuse,u+d*((float(i)+.5)/8.-.5)).rgb,vec3(12.)); gl_FragColor=vec4(c*.125,1.); }`;
+
 const FINAL_VERTEX = /* glsl */`varying vec2 u; flat varying float vFlare; uniform sampler2D tRays; uniform vec2 sun; uniform float flare;
   void main(){ u=uv; vFlare=flare>.001?flare*clamp(dot(textureLod(tRays,clamp(sun,.01,.99),0.).rgb,vec3(.4)),0.,1.):0.; gl_Position=vec4(position.xy,0.,1.); }`;
-const FINAL = /* glsl */`varying vec2 u; flat varying float vFlare; uniform sampler2D tDiffuse,tRays,tBloom; uniform float speed,time,expo,asp,ray,sharp,fade; uniform vec2 centre,sun,px; uniform vec4 car;
+const FINAL = /* glsl */`varying vec2 u; flat varying float vFlare; uniform sampler2D tDiffuse,tStreak,tRays,tBloom; uniform float time,expo,ray,sharp,fade; uniform vec2 sun,px; ${SMEAR}
   float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
   vec3 film(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
   vec3 S(vec2 q){ return min(texture2D(tDiffuse,q).rgb,vec3(12.)); }
@@ -99,8 +106,8 @@ const FINAL = /* glsl */`varying vec2 u; flat varying float vFlare; uniform samp
     return clamp(s.rgb/s.a,mid*.5,mid*1.6+.02); }
   vec3 sharpen(vec2 q){ vec3 c=texture2D(tDiffuse,q).rgb,b=(S(q+vec2(px.x,0.))+S(q-vec2(px.x,0.))+S(q+vec2(0.,px.y))+S(q-vec2(0.,px.y)))*.25,e=c-b; return max(c+e*sharp/(1.+abs(e)*3.),0.); }
   float ring(vec2 q,float r,float w){ return smoothstep(w,0.,abs(length(q)-r)); }
-  void main(){ vec2 d=u-centre; float r=length(d*vec2(asp*.62,1.)),keep=smoothstep(.93,1.5,length((u-car.xy)/car.zw)),a=speed*smoothstep(.10,.57,r)*keep; vec3 c=vec3(0.);
-    if(a>.001){ float j=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))+time*7.); for(int i=0;i<8;i++) c+=S(u-d*a*((float(i)+j)/8.)); c*=.125; }
+  void main(){ float a=smear(u); vec3 c=vec3(0.);
+    if(a>.001){ vec2 d=(u-centre)*a; for(int i=0;i<8;i++) c+=texture2D(tStreak,u-d*((float(i)+.5)/8.)).rgb; c*=.125; }
     else c=sharp>0.?sharpen(u):enlarge(u);
     c+=texture2D(tBloom,u).rgb+texture2D(tRays,u).rgb*ray;
     if(vFlare>.002){ vec2 A=vec2(asp,1.),s=(sun-.5)*A,p=(u-.5)*A; vec3 f=vec3(0.);
@@ -108,7 +115,7 @@ const FINAL = /* glsl */`varying vec2 u; flat varying float vFlare; uniform samp
       f+=vec3(.25,.6,.35)*smoothstep(.09,.0,length(p+s*.45))*.10+vec3(.9,.45,.2)*ring(p+s*.8,.10,.02)*.07+vec3(.3,.4,.9)*smoothstep(.17,.05,length(p+s*1.25))*.06+vec3(1.,.6,.3)*smoothstep(.035,.0,length(p-s*.45))*.12;
       c+=f*vFlare; }
     vec2 q=u-.5; c*=1.-dot(q,q)*.75; c=film(c*expo*.82); c=mix(c,c*c*(3.-2.*c),.22);
-    c=mix(12.92*c,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); c+=(h(u+.37)-.5)*.016; gl_FragColor=vec4(c*fade,1.); }`;
+    c=mix(12.92*c,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); c+=(h(u+.37)-.5)*.004; gl_FragColor=vec4(c*fade,1.); }`;
 
 const val = v => ({ value: v });
 const pass = (name, uniforms, fragmentShader, vertexShader = VERTEX) => new T.ShaderMaterial({ name, uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false });
@@ -118,7 +125,7 @@ export function buildPost(renderer) {
   const half = { type: T.HalfFloatType, depthBuffer: false };
   const target = options => new T.WebGLRenderTarget(4, 4, options);
   const depth = new T.DepthTexture(4, 4);
-  const main = target({ type: T.HalfFloatType, samples: 4, depthTexture: depth }), joined = target(light);
+  const main = target({ type: T.HalfFloatType, samples: 4, depthTexture: depth }), joined = target(light), streakRT = target(light);
   const small = target({ ...half, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
   const shadeRT = target({ ...half, format: T.RGFormat }), reflectRT = target(half), raysRT = target(light);
   const bright = target({ ...light, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), glow = target(light);
@@ -131,7 +138,8 @@ export function buildPost(renderer) {
   const join = pass('join', { ...view, t: val(main.texture), tShade: val(shadeRT.texture), tReflect: val(reflectRT.texture), up: upward, wet: val(1) }, JOIN);
   const pick = pass('bloom pick', { t: val(joined.texture), tRays: val(raysRT.texture), px: val(new T.Vector2()), ray }, BLOOM_PICK);
   const spread = pass('bloom spread', { t: val(bright.texture) }, BLOOM_SPREAD);
-  const u = { tDiffuse: val(joined.texture), tRays: val(raysRT.texture), tBloom: val(glow.texture), speed: val(0), centre: val(new T.Vector2(.5, .56)), car: val(new T.Vector4(.5, .32, .2, .2)), time, expo: val(1), asp, sun, ray, flare: val(0), sharp: val(0) /* only for a picture that is not enlarged */, fade: val(1), px: val(new T.Vector2(1, 1)) };
+  const u = { tDiffuse: val(joined.texture), tStreak: val(streakRT.texture), tRays: val(raysRT.texture), tBloom: val(glow.texture), speed: val(0), centre: val(new T.Vector2(.5, .56)), car: val(new T.Vector4(.5, .32, .2, .2)), time, expo: val(1), asp, sun, ray, flare: val(0), sharp: val(0) /* only for a picture that is not enlarged */, fade: val(1), px: val(new T.Vector2(1, 1)) };
+  const streak = pass('speed blur', u, STREAK);
   const final = pass('final', u, FINAL, FINAL_VERTEX);
 
   const quad = new FullScreenQuad(), V = new T.Vector3();
@@ -182,6 +190,7 @@ export function buildPost(renderer) {
       const size = (rt, share) => rt.setSize(Math.max(2, width / share | 0), Math.max(2, height / share | 0));
       size(main, 1);
       size(joined, 1);
+      size(streakRT, 1);
       for (const rt of [shadeRT, reflectRT]) size(rt, 2);
       for (const rt of [small, raysRT]) size(rt, 4);
       copy.uniforms.px.value.set(1 / width, 1 / height);
@@ -212,6 +221,7 @@ export function buildPost(renderer) {
       u.flare.value = ray.value;
       draw(pick, bright);
       draw(spread, glow);
+      if (u.speed.value) draw(streak, streakRT);
       draw(final, null);
     },
   };

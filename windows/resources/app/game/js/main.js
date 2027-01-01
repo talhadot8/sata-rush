@@ -116,16 +116,18 @@ function render() { playerFleet.update(camera); rivalFleet.update(camera); post.
 function withHero(use) { world.scene.add(hero.group); try { return use(); } finally { studio.add(hero.group); } }
 const warmWorld = () => withHero(() => post.compile(world.scene, camera));
 // One picture nobody sees: it sends the textures to the graphics card and compiles what is left.
-// Smoke, skid marks and sparks are in it too, or the first slide of a race would stall.
+// Smoke, skid marks, sparks and speed blur are in it too, or the race would stall the first time each appears.
 function firstLook() {
   const effects = [smoke.mesh, skids.mesh, fx.points], seen = effects.map(effect => effect.visible);
   camera.position.set(player.x, player.y + 2, player.z - 8);
   post.rp.camera = camera;
   for (const effect of effects) effect.visible = true;
+  post.u.speed.value = EDGE_BLUR;
   smoke.mesh.geometry.instanceCount = 1;
   skids.mesh.geometry.setDrawRange(0, 3);
   withHero(() => { scenery(0); render(); });
   effects.forEach((effect, i) => { effect.visible = seen[i]; });
+  post.u.speed.value = 0;
   smoke.reset();
   skids.mesh.geometry.setDrawRange(0, 0);
 }
