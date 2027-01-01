@@ -17,7 +17,7 @@ async function start() {
   origin = `http://127.0.0.1:${port}`; const camera = (type, from) => type === 'media' && String(from).startsWith(origin);
   session.defaultSession.setPermissionRequestHandler((wc, type, ok, d) => ok(camera(type, d.requestingUrl || d.securityOrigin || wc.getURL()) && !(d.mediaTypes || []).includes('audio')));
   session.defaultSession.setPermissionCheckHandler((wc, type, from) => camera(type, from));
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }]) : null); // a Mac app needs its menu for Cmd+Q
   win = new BrowserWindow({ width: 1280, height: 760, minWidth: 720, minHeight: 480, backgroundColor: '#020304', title: 'SaTa Rush', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(origin + '/')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });

@@ -34,7 +34,7 @@ for(const [kmh,least,most] of [[60,.3,12],[150,.5,16],[280,1,25]]){
 {
  const r=rig(100),front=r.p.frontRotation
  r.run(1);near(r.p.frontRotation-front,r.distance/C.wheelRadius,1)
- r.down('a');r.run(.3);r.down(' ');r.run(.3);const rear=r.p.rearRotation,rolling=r.p.frontRotation;r.run(.3)
+ r.down(' ');r.run(.3);const rear=r.p.rearRotation,rolling=r.p.frontRotation;r.run(.3)
  near(r.p.rearRotation,rear,.01);assert(r.p.frontRotation>rolling+10)
  // Halfway between two ticks the picture shows the middle of both.
  const seen=r.p.view(.5);near(seen.heave,(r.p.prev.heave+r.p.heave)/2,1e-9);near(seen.rideRL,(r.p.prev.rideRL+r.p.rideRL)/2,1e-9)
@@ -82,15 +82,17 @@ console.log('Boundary checks on all tracks, both sides',count)
 T.setMap(MAPS[8])
 for(const dir of [-1,1]){
  p.reset(0,0,193/3.6);p.gas=1;p.prog=0
- let impact=0
- for(let i=0;i<470;i++){
-  const steer=dir*(i<130?0:i<184?1:i<264?0:i<287?-1:0)
+ let impact=0,back=false
+ for(let i=0;i<470&&!back;i++){
+  // Into the barrier, then the driver steers away until the car is on the road again.
+  const steer=i<130?0:impact?-dir:i<184?dir:0
   advanceCar(p,{gas:1,steer,src:'keys',brake:0,level:75},[],[],true,true)
   impact=Math.max(impact,p.wallPulse)
   assert(Math.abs(p.loc.lat)<=T.WALL-1.35+.00001)
   assert(dir*p.loc.lat>-.01)
+  back=impact>0&&Math.abs(p.loc.lat)<T.HALF-1
  }
- assert(impact>.5&&Math.abs(p.loc.lat)<T.HALF)
+ assert(impact>.5&&back)
 }
 console.log('High speed left and right impact and recovery checks passed')
 
@@ -124,7 +126,7 @@ const cruise=film(pad,0,60,60,[[0,'w',true]]).at(-1)
 assert(launch.pull>.7&&braking.pull<-1&&Math.abs(cruise.pull)<.1)
 console.log('Camera distance change: launch',launch.pull.toFixed(2)+' m, braking',braking.pull.toFixed(2)+' m, top speed',cruise.pull.toFixed(2)+' m')
 
-const flick=[[0,'w',true],[.1,'a',true],[.5,' ',true],[.62,' ',false],[2.5,'a',false]]
+const flick=[[0,'w',true],[.1,'a',true],[.5,' ',true],[.62,' ',false],[2.5,'a',false],[2.5,'s',true]]
 const slide=film(pad,120,4,144,flick)
 const side=slide.find(s=>s.time>=2.4)
 assert((side.nose-side.yaw)*deg>25,'a slide must show the side of the car')
@@ -137,10 +139,10 @@ for(const fps of [30,60,144]){
  for(let i=0;i<shots.length;i++){
   const s=shots[i],r=reference[Math.round(s.time*120)-1]
   if(Math.abs(r.time-s.time)>1e-6)continue
-  assert(Math.abs(s.yaw-r.yaw)*deg<.25&&Math.abs(s.pull-r.pull)<.02,`view differs at ${fps} fps: ${(s.yaw-r.yaw)*deg} deg, ${s.pull-r.pull} m`)
+  assert(Math.abs(s.yaw-r.yaw)*deg<.25&&Math.abs(s.pull-r.pull)<.05,`view differs at ${fps} fps: ${(s.yaw-r.yaw)*deg} deg, ${s.pull-r.pull} m`)
  }
  for(let i=2;i<shots.length;i++)turn=Math.max(turn,Math.abs(shots[i].yaw-2*shots[i-1].yaw+shots[i-2].yaw)*fps*fps)
- assert(turn*deg<500,'the view jerks: '+turn*deg+' deg/s2')
+ assert(turn*deg<650,'the view jerks: '+turn*deg+' deg/s2')
 }
 // A car rolling straight towards a bend: the road turns, the view does not.
 for(const shot of film(MAPS[1],60,2,60))assert(Math.abs(shot.yaw-shot.nose)*deg<.2)

@@ -89,7 +89,7 @@ export const VEHICLE=Object.freeze({
     front:1500, rear:700,         // Nm per wheel, full pedal. More takes grip away from the steering
     body:12,                      // m/s2 straight on the body, so it costs no grip. The main setting for brake strength
     dive:.02,                     // rad the nose dips under it. Only for the eye: real load there would unstick the rear tyres
-    hand:4200,                    // Nm per rear wheel
+    hand:5200,                    // Nm per rear wheel
     slip:.1, rearSlip:.08,        // ABS target slip. A lower one at the rear keeps the car straight
     speed:11, handSpeed:14        // pedal travel per second
   }),
@@ -113,21 +113,21 @@ export const VEHICLE=Object.freeze({
     rate:6.5,                     // rad/s at the road wheels
     corner:17,                    // m/s2 the steering angle is sized for at a standstill, more with speedGrip
     reserve:.08, reserveFast:.1,  // extra angle at low and high speed
-    caster:.9,                    // share of a slide the front wheels follow by themselves
-    casterFrom:.07,               // slide angle where that has half built up
+    centring:.9,                  // how much the wheels straighten in a corner with grip, 1 to 2 degrees
+    centreFrom:.07, centreTo:.14, // rad of slide where that fades to nothing: in a slide only the driver steers
+    catch:.1,                     // share of the normal steering left beyond the direction of travel at full countersteer
     lock:.72
   }),
   // In a slide the rear tyres give up part of their grip and the front ones keep it, so the car still turns.
   slide:Object.freeze({
     from:.12, full:.26,           // rad of slide where that starts and where it is complete
     build:8, recover:2.5,         // per second
-    rearLoss:.2,                  // share of the rear grip it costs. Higher: easier to hold, slower through the corner
+    rearLoss:.3,                  // share of the rear grip it costs. Higher: easier to hold, slower through the corner
     keep:.8                       // share of the speed the sliding tyres would cost that the throttle gives back
   }),
   assist:Object.freeze({
     damping:1.6, dampingFast:3.6, // 1/s below 80 and above 220 km/h, calms the nose when it turns faster than the car travels
-    spinAngle:.6, spinHelp:9,     // rad, 1/s2 per rad beyond it
-    easeFrom:.22, easeTo:.76,     // rad, steering deeper into a slide fades out between these
+    slideDamping:6,               // 1/s more in a full slide. Higher: the angle changes slower, so there is time to countersteer
     // Stability control: the foot brake ends a slide. The handbrake switches it off.
     brakeAngle:.08, brakeHelp:24, // rad, 1/s2 per rad beyond it. More help straightens the car sooner
     brakeDamping:5,               // 1/s on top of damping, stops it swinging to the other side

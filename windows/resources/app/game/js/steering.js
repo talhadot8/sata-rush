@@ -1,5 +1,4 @@
-// From a key to the front wheels: hands that need time, an angle that suits the speed,
-// and caster, which makes the front wheels follow the direction of travel in a slide.
+// From a key to the front wheels: hands that need time and an angle that suits the speed.
 import { VEHICLE } from './setup.js';
 import { speedGrip } from './tyre.js';
 const V=VEHICLE, S=V.steering, BASE=V.frontArm+V.rearArm;
@@ -28,12 +27,15 @@ export function steeringRange(speed,radius,grip){
   const corner=Math.atan(BASE*S.corner*speedGrip(speed)*grip/Math.max(1,speed*speed));
   return Math.min(parking,corner+mix(S.reserve,S.reserveFast,blend(speed,15,60)));
 }
+// In a slide the front wheels do what the driver's hands do, nothing else: no countersteer by itself. Steering
+// against the slide has room to reach the direction of travel and pass it, so the driver can catch the car.
+// While the tyres still grip, the wheels centre themselves by a degree or two, as on any car.
 // slide: angle from the nose to the direction of travel, positive when it points left.
 export function frontWheelTarget(hands,range,slide,forwardSpeed){
-  const rolling=blend(forwardSpeed,3,8);
-  const deeper=hands*slide>0?1-blend(Math.abs(slide),V.assist.easeFrom,V.assist.easeTo)*rolling:1;
+  const against=hands*slide<0?Math.abs(slide)*blend(forwardSpeed,3,8)+S.catch*range:0;
   const soft=mix(S.soft,S.softFast,blend(forwardSpeed,11,61));
   const turned=hands*(1-soft+soft*Math.abs(hands));
-  const caster=S.caster*slide*slide*slide/(slide*slide+S.casterFrom*S.casterFrom)*rolling;
-  return clamp(caster-turned*range*deeper,-S.lock,S.lock);
+  const grips=1-blend(Math.abs(slide),S.centreFrom,S.centreTo);
+  const centring=S.centring*slide**3/(slide*slide+.005)*blend(forwardSpeed,3,8)*grips;
+  return clamp(centring-turned*Math.max(range,against),-S.lock,S.lock);
 }

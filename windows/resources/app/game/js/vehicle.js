@@ -113,11 +113,11 @@ export class Player {
       wheel.omega=wheel.slipX=wheel.slipY=wheel.forceX=wheel.forceY=wheel.along=wheel.across=wheel.scrub=wheel.use=0;
     }
   }
-  // 0 with the tail in line, 1 in a full slide. The handbrake starts one, the throttle
-  // holds it, and lifting or braking brings the rear grip back.
+  // 0 with the tail in line, 1 in a full slide. The throttle keeps the rear
+  // tyres loose, lifting or braking brings their grip back.
   feelSlide(h){
     const S=V.slide,angle=blend(Math.abs(this.beta),S.from,S.full)*blend(this.u,4,9);
-    const wanted=Math.max(angle*(1-this.stability())*this.gas,this.handbrake);
+    const wanted=angle*(1-this.stability())*this.gas;
     this.sliding=follow(this.sliding,wanted,wanted>this.sliding?S.build:S.recover,h);
   }
   rollTyres(h,cos,sin,grip){
@@ -190,16 +190,17 @@ export class Player {
   }
   // 1 while the driver brakes with the foot brake alone.
   stability(){return this.brake*(1-this.handbrake)}
-  // Yaw torques proportional to the error: one when the nose turns faster than the car
-  // travels, one when a slide gets close to a spin, and both stronger on the foot brake.
+  // Calms the nose when it turns faster than the car travels. Only the foot brake also pulls a slide straight:
+  // without it, catching the car is up to the driver.
   assist(h,ax,ay,speed){
     const A=V.assist,fast=blend(this.u,4,10);
     const travelTurn=(ay*this.u-ax*this.v)/Math.max(1,speed*speed);
     this.travelTurn+=(travelTurn-this.travelTurn)*(1-Math.exp(-h*10));
-    const beyond=angle=>Math.max(0,Math.abs(this.beta)-angle)*Math.sign(this.beta);
+    const beyond=Math.max(0,Math.abs(this.beta)-A.brakeAngle)*Math.sign(this.beta);
     const stability=this.stability();
-    const calm=A.damping+(A.dampingFast-A.damping)*blend(this.u,22,61)+A.brakeDamping*stability;
-    return fast*(calm*(this.travelTurn-this.r)+A.spinHelp*beyond(A.spinAngle)+A.brakeHelp*stability*beyond(A.brakeAngle));
+    const steady=A.damping+(A.dampingFast-A.damping)*blend(this.u,22,61)+A.slideDamping*blend(Math.abs(this.beta),V.slide.from,V.slide.full);
+    const calm=steady*(1-this.handbrake)+A.brakeDamping*stability;
+    return fast*(calm*(this.travelTurn-this.r)+A.brakeHelp*stability*beyond);
   }
   body(h,cos,sin,push,side,speed){
     this.suspension.step(h,this.loc.s,this.loc.lat,cos,sin,push,side,speed,speed>1?verticalBend(this.loc.s):0);
