@@ -1,6 +1,17 @@
-// Writes the version from package.json into files of a built game.
+// Writes the version into files of a built game.
 const fs = require('node:fs')
-const {version} = require('./package.json')
+const {execFileSync} = require('node:child_process')
+
+// Only the release pipeline raises the number in package.json, so a build at home takes the latest release it knows.
+function newestVersion() {
+  const own = require('./package.json').version
+  let tags = ''
+  try { tags = execFileSync('git', ['tag', '--list', 'v*.*.*'], {cwd:__dirname,encoding:'utf8',stdio:['ignore','pipe','ignore']}) } catch {} // no git here
+
+  const released = tags.split('\n').filter(tag => /^v\d+\.\d+\.\d+$/.test(tag)).map(tag => tag.slice(1))
+  return [own, ...released].sort((a, b) => a.localeCompare(b, 'en', {numeric:true})).at(-1)
+}
+const version = newestVersion()
 
 module.exports = (...files) => {
   for (const file of files) {
