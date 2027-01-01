@@ -8,10 +8,11 @@ import { carPaint, carShadow, TABLE, MAX_CARS, ROWS } from './carpaint.js';
 import { carParts, REFERENCE_PAINT } from './garage.js';
 import { PAINTS } from './car.js';
 const FAR = 900, CLOSE = 25; // metres: beyond FAR a car is under two pixels; within CLOSE its shadow may be in view when it is not
-const TURN = Math.PI * 2;
+const TURN = Math.PI * 2, FLAT = [0, 0, 0, 0];
 
 class Car {
   constructor(fleet, halo) {
+    this.ride = FLAT;
     Object.assign(this, { fleet, halo, model: 'concept', spin: 0, rearSpin: 0, steer: 0, brake: 0, lit: 1, glowing: true });
     this.paint = new T.Color();
     this.accent = new T.Color();
@@ -48,7 +49,7 @@ class Car {
   // The inner front wheel turns further. side: 1 left, -1 right
   wheelAngle(side) { return wheelAngle(this.steer, side); }
 
-  pose({ x, y, z, yaw, pitch = 0, roll = 0, steer = 0, dSpin = 0, rearRate = 1, angles, brake = 0, bob = 0 }) {
+  pose({ x, y, z, yaw, pitch = 0, roll = 0, steer = 0, dSpin = 0, rearRate = 1, angles, ride = FLAT, brake = 0, bob = 0 }) {
     this.group.position.set(x, y, z);
     this.group.rotation.set(0, yaw, 0);
     this.group.rotateX(pitch.slope ?? 0);
@@ -57,6 +58,7 @@ class Car {
     this.roll(angles, dSpin, rearRate);
     this.steer = steer;
     this.brake = brake;
+    this.ride = ride; // metres each wheel sits above the road plane: front left, front right, rear left, rear right
   }
 }
 
@@ -196,6 +198,7 @@ export class Fleet {
     table[at + 31] = shown ? 1 : 0;
     car.paint.toArray(table, at + 32);
     car.accent.toArray(table, at + 36);
+    for (let k = 0; k < 4; k++) table[at + 40 + k] = car.ride[k];
   }
 
   inSight(car, distance) {

@@ -1,7 +1,7 @@
 import {tireSmoke,skidMesh} from './smoke.js';
 const smoke=tireSmoke(),trails=new TireTrails(),skids=skidMesh(trails);
 const clock=new RaceClock();
-import {EDGE_BLUR, bodyMotion} from './motion.js';
+import {EDGE_BLUR} from './motion.js';
 import {ChaseView} from './chase.js';
 import {specs} from "./garage.js";
 import * as T from 'three';
@@ -238,7 +238,7 @@ const playing = () => S.phase === 'race' || S.phase === 'count';
 const remotes=()=>S.mp?.drivers||[];
 const total=()=>1+S.field.length+remotes().length;
 function grid(){
-  smoke.reset();trails.reset();skids.update();clock.reset();releaseControls();roll=pit=shake=0;
+  smoke.reset();trails.reset();skids.update();clock.reset();releaseControls();shake=0;
   const mp=S.mp,ids=mp?.race.ids;
   const spot=i=>[-9,(i-(ids.length-1)/2)*Math.min(3.6,11.7/Math.max(1,ids.length-1))];
   const slot=i=>[-9-i*8.5,i%2?3:-3];
@@ -272,7 +272,7 @@ function begin() { grid(); Object.assign(S, { phase: 'count', count: 3.6, clock:
 function toMenu() { leaveNet(); studioView(); hand.stop(); show('menu'); }
 function studioView() { S.phase = 'menu'; hero.beam.intensity = 0; studio.add(hero.group); hero.spin = 0; hero.pose({ x: 0, y: 0, z: 0, yaw: 0, steer: .32 }); }
 function pause(force) { releaseControls();clock.reset(); if (S.mp && playing()) { const open = root.dataset.screen === 'pause'; show(open ? 'race' : 'pause'); if (!open) $('resume').focus(); return; } if (playing()) { S.was = S.phase; S.phase = 'pause'; show('pause'); $('resume').focus(); } else if (S.phase === 'pause' && !force) { S.phase = S.was; show('race'); } }
-function rescue() { smoke.reset();trails.prev=null;clock.reset();S.camYaw=null;roll=pit=shake=0;driver.taps.clear();driver.reverseTime=0; const s = player.loc.s; const p = player.prog; player.reset(s, clamp(player.loc.lat, -3, 3)); player.prog = p; }
+function rescue() { smoke.reset();trails.lift();clock.reset();S.camYaw=null;shake=0;driver.taps.clear();driver.reverseTime=0; const s = player.loc.s; const p = player.prog; player.reset(s, clamp(player.loc.lat, -3, 3)); player.prog = p; }
 function mute() { sound.mute(sound.on); $('mute').textContent = sound.on ? 'Sound on' : 'Sound off'; }
 let toastT; const toast = (t, ms = 1800) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); };
 
@@ -337,11 +337,13 @@ function chase(dt,p) {
 
   // 3. Impacts, rough ground and speed shake the camera along smooth waves.
   shake *= Math.exp(-6 * dt);
-  const j = shake * .06 + (p.off ? Math.min(sp, 30) * .00045 : sp * .00005), wave = (f, o) => j * (Math.sin(S.t * f + o) + .6 * Math.sin(S.t * f * 1.7 + o * 2));
+  const j = shake * .06 + view.rough.value * .011 + (sp / 88) ** 2 * .004, wave = (f, o) => j * (Math.sin(S.t * f + o) + .6 * Math.sin(S.t * f * 1.7 + o * 2));
 
   camera.position.set(p.x - sn * d + wave(43, 0), p.y + h + give * view.pull.value * .12 - d * sl * .8 + wave(51, 1), p.z - cs * d + wave(47, 2));
   LK.set(p.x + Math.sin(a) * lz, p.y + ly + lz * sl, p.z + Math.cos(a) * lz);
-  camera.up.set(cs * p.ay * -.0012, 1, sn * p.ay * .0012); camera.lookAt(LK);
+  if (onBumper) { camera.position.y += p.heave; LK.y += p.heave - p.pitch * lz; }
+  const sway = view.sway.value;
+  camera.up.set(-cs * sway, 1, sn * sway); camera.lookAt(LK);
   if(S.mp && S.phase==='count' && S.mp.race.ids.length>1 && S.count>.1){
     const t=clamp((S.count-.1)/1.55,0,1), k=t*t*(3-2*t);
     const middle=TR.at(-9,0), yaw=TR.yawAt(-9);
@@ -352,16 +354,18 @@ function chase(dt,p) {
   }
   const f = (onBumper ? 66 : 55) + sp * .24 + (innerWidth < innerHeight ? 18 : 0); fov += (f - fov) * (1-Math.exp(-dt*3)); if (Math.abs(camera.fov - fov) > .02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
-let roll = 0, pit = 0;
+const ride=[0,0,0,0];
 function poseAll(dt, cmd,p) {
-  skids.update(); roll += (clamp(-p.ay * .0042, -.06, .06) - roll) * (1-Math.exp(-dt*6)); pit += (clamp(-p.ax * .0028, -.035, .045) - pit) * (1-Math.exp(-dt*6));
-  const motion=bodyMotion(p,S.clock+clock.alpha/VEHICLE.hz);
-  const he = TR.wrapA(p.yaw - TR.yawAt(p.loc.s)); hero.pose({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: { slope: -Math.atan(TR.slopeAt(p.loc.s) * Math.cos(he)), body: pit+motion.pitch }, roll:roll+motion.roll, steer: p.steer, angles:p, brake: Math.max(p.brake, p.handbrake, S.phase === 'count' ? 1 : 0), bob: motion.bob+(p.off ? (Math.random() - .5) * Math.min(.03, p.u * .001) : 0) });
+  skids.update();
+  const he = TR.wrapA(p.yaw - TR.yawAt(p.loc.s));
+  ride[0]=p.rideFL;ride[1]=p.rideFR;ride[2]=p.rideRL;ride[3]=p.rideRR;
+  // The springs carry the body: squat, dive, roll and bumps all come from the simulation.
+  hero.pose({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: { slope: -Math.atan(TR.slopeAt(p.loc.s) * Math.cos(he)), body: p.pitch }, roll: p.roll, bob: p.heave, ride, steer: p.steer, angles: p, brake: Math.max(p.brake, p.handbrake, S.phase === 'count' ? 1 : 0) });
   remotes().forEach((r,i)=>{
     const f=foes[S.field.length+i];f.group.visible=true;
     f.pose({x:r.x,y:TR.heightAt(r.prog),z:r.z,yaw:r.yaw,pitch:{slope:-Math.atan(TR.slopeAt(r.prog)),body:0},steer:r.steer,dSpin:r.u*dt/.384,rearRate:r.rearRate??1,brake:r.brake});
   });
-  S.field.forEach((r, i) => { const q = TR.at(r.s, r.lat); foes[i].pose({ ...q, yaw: r.yaw, pitch: { slope: -Math.atan(TR.slopeAt(r.s)), body: clamp(-r.ax * .0026, -.03, .04) }, roll: clamp(-(r.ay || 0) * .004, -.05, .05), steer: r.steer || 0, dSpin: r.u * dt / .384, brake: r.brake }); });
+  S.field.forEach((r, i) => { const q = TR.at(r.s, r.lat); foes[i].pose({ ...q, yaw: r.yaw, pitch: { slope: -Math.atan(TR.slopeAt(r.s)), body: clamp(-r.ax * .0026, -.03, .04) }, roll: clamp((r.ay || 0) * .0036, -.05, .05), steer: r.steer || 0, dSpin: r.u * dt / .384, brake: r.brake }); });
   smoke.step(p,dt,TR.slopeAt(p.loc.s)*Math.cos(he));
   if (cmd.handbrake||p.brake>.1) {
     const stopped = Math.hypot(p.u,p.v)<.03;

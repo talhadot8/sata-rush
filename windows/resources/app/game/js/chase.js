@@ -20,6 +20,8 @@ export class ChaseView {
     this.yaw=new Trail(6.5);
     this.pull=new Trail(3.2);
     this.look=new Trail(4);
+    this.sway=new Trail(4.5);
+    this.rough=new Trail(9);
   }
   // The direction of travel. Below 8 m/s it settles on the nose, in reverse too.
   travel(p){return p.yaw+Math.atan2(p.v,Math.max(p.u,8))}
@@ -27,6 +29,8 @@ export class ChaseView {
     this.yaw.reset(this.travel(p));
     this.pull.reset(0);
     this.look.reset(0);
+    this.sway.reset(0);
+    this.rough.reset(0);
   }
   step(dt,p){
     if(dt<=0)return;
@@ -36,5 +40,9 @@ export class ChaseView {
     this.pull.step(clamp(p.ax*.095,-1.5,1.1),dt);
     // A glance into the corner, from the steering only.
     this.look.step(-p.wheel*.07,dt);
+    // Lean with the body, a fraction of it: enough to feel the weight, not enough to tilt the world.
+    this.sway.step(p.ay*.0016,dt);
+    // 0 on smooth road, 1 on kerbs and the shoulder at speed.
+    this.rough.step((p.off||p.kerb?1:0)*clamp(Math.abs(p.u)/35,0,1),dt);
   }
 }

@@ -4,7 +4,7 @@ import * as T from 'three';
 import { HUBS, MAX_BEAM } from './carmesh.js';
 // What the cars see around them right now: drawn into a small cube at the best graphics levels.
 export const LIVE = { uCube: { value: null }, uLive: { value: 0 } };
-export const MAX_CARS = 5, ROWS = 10; // rows of the table for one car, see Fleet.write
+export const MAX_CARS = 5, ROWS = 11; // rows of the table for one car, see Fleet.write
 export const TABLE = `uniform vec4 uCar[${MAX_CARS * ROWS}];`;
 
 const POSE = /* glsl */`
@@ -14,7 +14,7 @@ const POSE = /* glsl */`
     if(j>=0){ row=c; bool front=(j&3)<2; vec4 turn=uCar[c+6];
       if(j>3){ float a=front?turn.x:turn.y; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); p.yz=m*p.yz; n.yz=m*n.yz; }
       if(front){ float a=(j&1)==0?turn.z:turn.w; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); p.xz=m*p.xz; n.xz=m*n.xz; }
-      p+=HUB[j&3]; }
+      p+=HUB[j&3]; p.y+=uCar[c+10][j&3]; }
     vec4 q=vec4(p,1.); p=vec3(dot(uCar[row],q),dot(uCar[row+1],q),dot(uCar[row+2],q));
     n=vec3(dot(uCar[row].xyz,n),dot(uCar[row+1].xyz,n),dot(uCar[row+2].xyz,n)); }`;
 

@@ -25,8 +25,8 @@ How to play
 
 W / Up           Accelerate
 A / D or arrows  Steer
-S / Down         Brake, then reverse. Tap it while steering to drift.
-Space            Handbrake. Tap it while steering to drift.
+S / Down         Brake, then reverse
+Space            Handbrake. Pull it briefly in a corner to drift.
 R                Return to track
 P / Escape       Pause
 C / M            Camera / sound
@@ -38,13 +38,15 @@ the screen as you accelerate. The setting is saved on this computer.
 Stopping and drifting
 
 S or Down is the strong brake. It stops the car from 100 km/h in about
-2 seconds. Space is the handbrake. It locks the rear wheels and is weaker
+30 metres. Space is the handbrake. It locks the rear wheels and is weaker
 in a straight line. Both let go when you release the key.
 
-To drift, hold Left or Right (A or D) and tap S or Space. Keep the
-accelerator and the steering key held to keep sliding. Release the
-steering key, or steer the other way, to straighten up. Holding S in a
-corner only brakes.
+The car slides when its rear tyres run out of grip. In a corner, pull the
+handbrake for a moment, brake or lift the accelerator as you turn in, or
+floor it in first or second gear. Hold the steering key and the accelerator
+to keep sliding. More accelerator widens the slide, less tightens it. Let
+go of the steering key, or steer the other way, to straighten up. A slide
+is quick in hairpins and slow in fast bends.
 
 Keyboard sensitivity and turning radius
 

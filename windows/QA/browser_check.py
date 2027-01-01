@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 import os
 def reset(p,s=60,speed=100):
- p.evaluate("""([s,speed])=>{game.player.reset(s,0);Object.assign(game.player,{u:speed/3.6,gas:1,prog:s});game.S.camYaw=null;game.S.clock=0;}""",[s,speed])
+ p.evaluate("""([s,speed])=>{game.player.reset(s,0,speed/3.6);Object.assign(game.player,{gas:1,prog:s});game.S.camYaw=null;game.S.clock=0;}""",[s,speed])
 def tick(p,dt=1/24):
  return p.evaluate("""dt=>{game.S.t+=dt;game.tick(dt);const a=game.player;return [Math.hypot(a.u,a.v)*3.6,a.hit,a.smoke,a.handbrake,a.u,a.v,a.steer,a.loc.lat,document.querySelector('#handbrake').innerText]}""",dt)
 
@@ -47,8 +47,8 @@ try:
     tick(p,1/60)
     vals.append(p.evaluate("game.hero.body.position.y"))
    print('Body movement at',speed,'km/h',min(vals),max(vals))
-   if speed<200:assert max(map(abs,vals))==0
-   else:assert max(vals)-min(vals)>.015
+   # The springs carry the body: always moving a little, never jumping.
+   assert .0005<max(vals)-min(vals)<.04
    assert abs(p.evaluate("game.post.u.speed.value")-.13)<1e-6
   reset(p,60,0);tick(p)
 
@@ -72,7 +72,9 @@ try:
   for brake in ['Space','s']:
    k.press('r');reset(p,218,85);k.down('ArrowUp');k.down('ArrowRight')
    for i in range(6):tick(p,.05)
-   k.down(brake);tick(p,.05);tick(p,.05);k.up(brake)
+   k.down(brake)
+   for i in range(6):tick(p,.05)
+   k.up(brake)
    for i in range(10):state=tick(p,.05)
    print(brake,'slide',state,p.evaluate("game.trails.count"))
    assert p.evaluate("game.player.drifting&&!document.querySelector('#slide').hidden&&game.trails.count>0") and state[2]>.3
