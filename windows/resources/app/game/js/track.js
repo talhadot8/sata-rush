@@ -100,8 +100,12 @@ function closestNear(x, z, hint) {
   return closest;
 }
 // Closest place on the track. hint = sample index from last time (-1 searches everything).
-export function locate(x, z, hint = -1) {
+export function locate(x, z, hint = -1, out = {}) {
   const b = hint < 0 ? closestOfAll(x, z) : closestNear(x, z, hint);
   const dx = x - X[b], dz = z - Z[b], along = dx * TX[b] + dz * TZ[b];
-  return { i: b, s: b * STEP + along, lat: -dx * TZ[b] + dz * TX[b], d: Math.sqrt(dx ** 2 + dz ** 2) };
+  out.i = b;
+  out.s = b * STEP + along;
+  out.lat = -dx * TZ[b] + dz * TX[b];
+  out.d = Math.sqrt(dx ** 2 + dz ** 2);
+  return out;
 }

@@ -271,7 +271,7 @@ function begin() { grid(); Object.assign(S, { phase: 'count', count: 3.6, clock:
 function toMenu() { leaveNet(); studioView(); hand.stop(); show('menu'); }
 function studioView() { S.phase = 'menu'; hero.beam.intensity = 0; studio.add(hero.group); hero.spin = 0; hero.pose({ x: 0, y: 0, z: 0, yaw: 0, steer: .32 }); }
 function pause(force) { releaseControls();clock.reset(); if (S.mp && playing()) { const open = root.dataset.screen === 'pause'; show(open ? 'race' : 'pause'); if (!open) $('resume').focus(); return; } if (playing()) { S.was = S.phase; S.phase = 'pause'; show('pause'); $('resume').focus(); } else if (S.phase === 'pause' && !force) { S.phase = S.was; show('race'); } }
-function rescue() { smoke.reset();trails.prev=null;clock.reset();S.camYaw=null;look=roll=pit=shake=0;driver.stop=false;driver.bend=false;driver.taps.clear();driver.reverseTime=0; const s = player.loc.s; const p = player.prog; player.reset(s, clamp(player.loc.lat, -3, 3)); player.prog = p; }
+function rescue() { smoke.reset();trails.prev=null;clock.reset();S.camYaw=null;look=roll=pit=shake=0;driver.taps.clear();driver.reverseTime=0; const s = player.loc.s; const p = player.prog; player.reset(s, clamp(player.loc.lat, -3, 3)); player.prog = p; }
 function mute() { sound.mute(sound.on); $('mute').textContent = sound.on ? 'Sound on' : 'Sound off'; }
 let toastT; const toast = (t, ms = 1800) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); };
 
@@ -351,7 +351,7 @@ function poseAll(dt, cmd,p) {
   if (cmd.handbrake||p.brake>.1) {
     const stopped = Math.hypot(p.u,p.v)<.03;
     txt('handbrake',stopped ? (keys.has(' ') && (keys.has('arrowup') || keys.has('w')) ? 'STOPPED · RELEASE SPACE' : 'STOPPED') :
-        cmd.handbrake && p.slide>.1 ? 'HANDBRAKE' : 'BRAKING');
+        cmd.handbrake ? 'HANDBRAKE' : 'BRAKING');
   }
   $('handbrake').hidden=!((cmd.handbrake||p.brake>.1) && S.phase==='race');
   $('slide').hidden=!(S.phase==='race' && !p.off && p.drifting);
@@ -428,7 +428,7 @@ function handReadout(cmd) {
   $('pad').classList.toggle('lost', cmd?.src === 'lost');
 }
 function hud(dt, cmd) {
-  const act = playing() || S.phase === 'finish', gas = player.gas * (1 - player.clutch), e = sound.drive(player.u, gas, player.slip, player.off, act);
+  const act = playing() || S.phase === 'finish', gas = player.gas * (1 - player.handbrake), e = sound.drive(player.u, gas, player.slip, player.off, act);
   if (!act) return;
 
   move('rpm', 'scaleX', clamp(e.rpm, 0, 1));
