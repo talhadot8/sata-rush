@@ -43,6 +43,15 @@ node portable.cjs "C:\Games\SaTa Rush 3.9"
 
 Use a clean, trusted copy of the extracted game as the runtime. The script copies it into the output directory and installs the edited app files. Move your previous output aside before rebuilding. See `Portable-guide.txt` for controls and LAN setup.
 
+### Mac app
+
+On a Mac, run these inside `windows`. The result is `dist/SaTa Rush.app`, which you can move to Applications. It can host and join LAN races, and it runs on the kind of Mac it was built on (Apple chip or Intel).
+
+```sh
+npm ci
+npm run build:mac
+```
+
 ### Releases
 
 Merging a change to `windows/` into `main` publishes a GitHub release with the Windows ZIP (`.github/workflows/release.yml`). It runs the tests, builds the app and opens it once first. Pull requests run the same checks without releasing.
