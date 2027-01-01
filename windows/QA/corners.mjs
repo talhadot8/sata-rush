@@ -21,7 +21,7 @@ function build(radius,turn){
 
 let seed=7
 const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-const GRIP={corner:[11,15],braking:[8,11.5],calm:[.8,1.4],ahead:[.2,.45],squeeze:[.3,1],sliding:[0,.8]}
+const GRIP={corner:[12,18],braking:[12,19],calm:[1.1,2.1],ahead:[.2,.45],squeeze:[.3,1],sliding:[0,.8]}
 const SLIDE={...GRIP,entry:[.95,1.1],before:[-5,30],pull:[.1,.4],angle:[12,40],exit:[0,60],leave:[6,35],pace:[.95,1.3]}
 const DEGREES=Math.PI/180
 function style(ranges,best){
@@ -75,6 +75,10 @@ const gains=corners=>Promise.all(corners.map(async corner=>{
  return JSON.parse(stdout)
 }))
 const report=list=>list.reduce((total,{name,grip,slide,angle})=>{
+ if(slide===null){ // JSON has no Infinity: no try held a clean slide
+  console.log(name.padEnd(12),`grip ${grip.toFixed(2)} s, too fast for a clean slide`)
+  return total-1
+ }
  const gain=grip-slide
  console.log(name.padEnd(12),`grip ${grip.toFixed(2)} s, slide ${slide.toFixed(2)} s at up to ${angle.toFixed(0)} deg, ${gain>0?'slide':'grip'} ${Math.abs(gain).toFixed(2)} s faster`)
  return total+gain

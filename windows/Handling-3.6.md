@@ -13,27 +13,27 @@ How the car drives, how the model works and what to change when you tune it. All
 
 **Ending a slide.** Press S. Stability control eases the rear brakes and straightens the car in about half a second, whatever you do with the steering. It is off while Space swings the tail. Braking in a corner leaves more than 80% of the steering.
 
-**Holding it.** Keep the steering key and the throttle down. More throttle widens the slide, lifting tightens it and brings the grip back. Let go of the steering key and the car straightens within about a second. Steering the other way is quicker.
+**Holding it.** Keep the steering key and the throttle down. The throttle keeps most of your speed. Lifting tightens the slide and brings the rear grip back. Let go of the steering key and the car straightens within about a second. Steering the other way is quicker.
 
-**When to use it.** In hairpins a slide is faster than gripping. In ordinary 90 degree corners it costs up to 0.3 s. In fast bends it costs time and speed.
+**When to use it.** In hairpins a slide is faster than gripping. In ordinary 90 degree corners it is about even. In fast bends gripping is faster.
 
 ## Measured
 
 | | |
 |---|---|
-| 0 to 100, 0 to 200 km/h | 2.9 s, 8.0 s |
-| Top speed | 318 km/h |
+| 0 to 100, 0 to 200 km/h | 2.5 s, 7.6 s |
+| Top speed | 319 km/h |
 | 100 to 0, 200 to 0 km/h with S | 19 m, 75 m (about 2 g, stronger than a real car) |
-| Cornering at 50, 80, 120, 200 km/h | 1.2, 1.3, 1.4, 1.5 g |
-| Body roll at the limit, dive, squat | 2.4 to 2.9°, 1.3°, 1.7° |
-| Nose starts turning after a key press | about 0.09 s |
-| Slide held by the throttle at 60 to 110 km/h | about 30° |
+| Cornering at 50, 80, 120, 200, 260 km/h | 1.7, 2.0, 2.2, 2.9, 3.4 g (a road car does 1.0 to 1.5) |
+| Body roll at the limit, dive, squat | 1.9 to 3.1°, 2.0°, 1.3° |
+| Nose starts turning after a key press | about 0.06 s |
+| Slide held by the throttle at 60 to 210 km/h | about 31° |
 
 ## How it works
 
 The simulation runs 480 times a second, whatever the display does. Each step:
 
-1. **Tyres** (`tyre.js`). Each of the four tyres has its own slip, load and force. Force rises with slip to a peak at about 7.5 degrees, then drops a little. Driving, braking and cornering share that one peak. A tyre that slides fast gets hot and loses more.
+1. **Tyres** (`tyre.js`). Each of the four tyres has its own slip, load and force. Force rises with slip to a peak at about 7.5 degrees, then drops a little. Driving, braking and cornering share that one peak. A tyre that slides fast gets hot and loses more. Grip is above that of a real car and grows with speed, as in Need for Speed and Burnout. In a slide the rear tyres give up part of it and the front ones keep it, so the car still turns.
 2. **Engine and gearbox** (`drivetrain.js`). The engine has a torque curve and revs of its own. A clutch and a seven speed automatic connect it to the rear wheels through a limited-slip differential. Traction control keeps the grip in a corner and lets go in a slide, so the throttle can hold it.
 3. **Brakes.** Part of the foot brake acts on the wheels, where ABS holds each one near its best slip. The larger part slows the car directly, so the tyres stay free to steer. The handbrake has no ABS.
 4. **Body** (`suspension.js`, `road.js`). The body sits on four springs and dampers with anti-roll bars. It rises, dives and rolls, and that decides how much load each tyre carries. Kerbs, the rough shoulder, small bumps and crests all push on it.
@@ -49,14 +49,14 @@ Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 
 | You want | Change |
 |---|---|
-| More slide | `tyre.rearGrip` down (1.52 to 1.49). Or `suspension.rearBar` up |
+| More slide | `tyre.rearGrip` down (1.9 to 1.86). Or `suspension.rearBar` up |
 | Less slide | `tyre.rearGrip` up |
 | Slides from the throttle alone | `traction.slip` up to 0.1, `traction.slow` and `traction.fast` up to allow it at higher speed |
 | More slide when you lift | `traction.overrun` up, or `cgHeight` up |
 | Wider slides | `assist.easeFrom` and `assist.easeTo` up, `steering.caster` down a little |
-| Faster slides in quick bends | `tyre.hotLoss` down |
-| More grip everywhere | `tyre.frontGrip` and `tyre.rearGrip` up together |
-| More grip only at speed | `downforce` up |
+| Faster slides | `slide.rearLoss` down, `slide.keep` up. In quick bends `tyre.hotLoss` down |
+| More grip everywhere | `tyre.frontGrip`, `tyre.rearGrip` and `steering.corner` up together, by the same share |
+| More grip only at speed | `tyre.speedGrip` up |
 | Quicker steering | `steering.time` and `steering.timeFast` down |
 | Sharper response to a tap | `steering.soft` and `steering.softFast` down |
 | Calmer at high speed | `assist.dampingFast` up |

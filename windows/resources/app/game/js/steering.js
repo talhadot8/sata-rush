@@ -1,6 +1,7 @@
 // From a key to the front wheels: hands that need time, an angle that suits the speed,
 // and caster, which makes the front wheels follow the direction of travel in a slide.
 import { VEHICLE } from './setup.js';
+import { speedGrip } from './tyre.js';
 const V=VEHICLE, S=V.steering, BASE=V.frontArm+V.rearArm;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -24,7 +25,7 @@ export function turnHands(hands,h,c,speed){
 // Most steering angle at this speed: the corner it can hold plus the slip its tyres need.
 export function steeringRange(speed,radius,grip){
   const parking=Math.atan(BASE/clamp(+radius||V.radius,V.minRadius,V.maxRadius));
-  const corner=Math.atan(BASE*S.corner*grip/Math.max(1,speed*speed));
+  const corner=Math.atan(BASE*S.corner*speedGrip(speed)*grip/Math.max(1,speed*speed));
   return Math.min(parking,corner+mix(S.reserve,S.reserveFast,blend(speed,15,60)));
 }
 // slide: angle from the nose to the direction of travel, positive when it points left.

@@ -3,6 +3,7 @@
 import {Player,advanceCar,RaceClock,VEHICLE as C} from '../resources/app/game/js/physics.js'
 import {DriverInput} from '../resources/app/game/js/controls.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
+import {cornerSpeed,speedGrip} from '../resources/app/game/js/tyre.js'
 import * as T from '../resources/app/game/js/track.js'
 
 export const HZ=C.hz,LEVEL=75,deg=180/Math.PI
@@ -56,17 +57,17 @@ export function racingLine(width=4.8){
  const heading=samples(i=>{const a=T.idx(i-2),b=T.idx(i+2);return Math.atan2(X(b)-X(a),Z(b)-Z(a))})
  return {bend,lat:s=>e[near(s)],bendAt:s=>bend[near(s)],heading:s=>heading[near(s)]}
 }
-// Fastest speed along the line for a sideways and a braking acceleration, m/s2.
+// Fastest speed along the line for a sideways (at a standstill) and a braking acceleration, m/s2.
 export function speedPlan(line,corner,braking){
  const grip=T.map.grip||1
- const plan=Float64Array.from(line.bend,k=>Math.min(88,Math.sqrt(corner*grip/Math.max(Math.abs(k)-.00095*corner/13,1e-5))))
+ const plan=Float64Array.from(line.bend,k=>cornerSpeed(Math.abs(k),corner*grip))
  for(let n=2*T.N;n>0;n--){const i=T.idx(n);plan[i]=Math.min(plan[i],Math.sqrt(plan[T.idx(n+1)]**2+2*braking*grip*T.STEP))}
  return plan
 }
 
 const LATE=.2,SHORTEST_PRESS=.09
 export class GripDriver{
- constructor(r,line,{corner=12.5,braking=9,calm=1,ahead=.35,squeeze=.6,sliding=.7}={}){
+ constructor(r,line,{corner=14.5,braking=14,calm=1.6,ahead=.35,squeeze=.6,sliding=.7}={}){
   Object.assign(this,{r,line,calm,ahead,squeeze,sliding,seen:[],pressed:0,changed:-1})
   this.plan=speedPlan(line,corner,braking)
  }
@@ -78,7 +79,7 @@ export class GripDriver{
  drive(){
   const q=this.look(),{p}=this.r,pace=Math.max(4,Math.hypot(q.u,q.v))
   // 1. Drivers see late but feel where their hands are, which tells them how the car turns by now.
-  const most=Math.min(1.2,12.5*(T.map.grip||1)/pace),turning=(q.turn-p.wheel*most)/2
+  const most=Math.min(1.5,15*speedGrip(pace)*(T.map.grip||1)/pace),turning=(q.turn-p.wheel*most)/2
   const travel=q.yaw+Math.atan2(q.v,Math.max(5,q.u)),now=travel+turning*LATE,middle=travel+turning*LATE/2
   const x=q.x+Math.sin(middle)*pace*LATE,z=q.z+Math.cos(middle)*pace*LATE,s=q.s+pace*LATE
 

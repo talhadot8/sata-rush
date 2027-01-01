@@ -41,7 +41,7 @@ export class ChaseView {
     // A glance into the corner, from the steering only.
     this.look.step(-p.wheel*.07,dt);
     // Lean with the body, a fraction of it: enough to feel the weight, not enough to tilt the world.
-    this.sway.step(p.ay*.0016,dt);
+    this.sway.step(p.ay*.001,dt);
     // 0 on smooth road, 1 on kerbs and the shoulder at speed.
     this.rough.step((p.off||p.kerb?1:0)*clamp(Math.abs(p.u)/35,0,1),dt);
   }

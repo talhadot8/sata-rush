@@ -1,5 +1,6 @@
 // The circuit: a closed spline sampled every ~3 m, plus everything that asks "where am I on it".
 import * as T from 'three';
+import { cornerSpeed } from './tyre.js';
 export const HALF = 7, WALL = 11.6;
 export let map, LEN, N, STEP, X, Z, Y, TX, TZ, K, VMAX, YAW;
 // A path is { length, point(distance) -> [x, z, tangentX, tangentZ] }.
@@ -24,10 +25,10 @@ export function setMap(m) {
   clearSquares();
   const raw = Float32Array.from(YAW, (y, i) => wrapA(YAW[idx(i + 1)] - YAW[idx(i - 1)]) / (2 * STEP)), w = m.line ? 3 : 5;
   for (let i = 0; i < N; i++) { let s = 0; for (let j = -w; j <= w; j++) s += raw[idx(i + j)]; K[i] = s / (2 * w + 1); }
-  // Fastest sensible speed at each point: grip limit in the corner with downforce, then braking distance backwards.
-  const g = 12.5 * (m.grip || 1);
-  for (let i = 0; i < N; i++) VMAX[i] = Math.min(88, Math.sqrt(g / Math.max(Math.abs(K[i]) - g * 7e-5, 1e-4)));
-  for (let n = 2 * N; n > 0; n--) { const i = idx(n), j = idx(n + 1); VMAX[i] = Math.min(VMAX[i], Math.sqrt(VMAX[j] ** 2 + 2 * 8.5 * (m.grip || 1) * STEP)); }
+  // Fastest sensible speed at each point: grip limit in the corner, then braking distance backwards.
+  const g = 14.5 * (m.grip || 1);
+  for (let i = 0; i < N; i++) VMAX[i] = cornerSpeed(Math.abs(K[i]), g);
+  for (let n = 2 * N; n > 0; n--) { const i = idx(n), j = idx(n + 1); VMAX[i] = Math.min(VMAX[i], Math.sqrt(VMAX[j] ** 2 + 2 * 13 * (m.grip || 1) * STEP)); }
 }
 export const wrapA = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 export const idx = i => ((i % N) + N) % N;

@@ -9,7 +9,7 @@ import {rig,racingLine,GripDriver,HZ,LEVEL} from './driver.mjs'
 
 const grid=i=>[-9-i*8.5,i%2?3:-3]
 function lap(map,line,field){
- const r=rig(0,{map,s:grid(5)[0],lat:grid(5)[1]}),driver=new GripDriver(r,line,{corner:11.8})
+ const r=rig(0,{map,s:grid(5)[0],lat:grid(5)[1]}),driver=new GripDriver(r,line,{corner:13.5})
  field.forEach((rival,i)=>rival.reset(...grid(i)))
  const finish=field.map(()=>0)
  let mine=0,hits=0,touching=false,angle=0

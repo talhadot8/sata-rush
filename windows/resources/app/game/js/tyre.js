@@ -21,6 +21,14 @@ export function gripShape(slip){
   return Math.sin(SHAPE*Math.atan(2*x-Math.atan(x)));
 }
 
+// Grip grows with speed, for every car on the road.
+export const speedGrip=speed=>1+TYRE.speedGrip*Math.min(speed,TYRE.speedGripTo);
+// Fastest speed through a bend (1/m) with this much grip (m/s2 at a standstill): bend*v*v = grip*speedGrip(v).
+export function cornerSpeed(bend,grip){
+  const gain=grip*TYRE.speedGrip;
+  return Math.min(VEHICLE.rivals.topSpeed,(gain+Math.sqrt(gain*gain+4*bend*grip))/(2*Math.max(bend,1e-5)));
+}
+
 export class Wheel {
   // forward and left: metres from the centre of gravity.
   constructor(forward,left){

@@ -2,7 +2,7 @@
 // Body +u forwards (+Z), +v left (+X), positive yaw turns left.
 import * as TR from './track.js';
 import { VEHICLE } from './setup.js';
-import { Wheel } from './tyre.js';
+import { Wheel, speedGrip } from './tyre.js';
 import { Suspension } from './suspension.js';
 import { Drivetrain } from './drivetrain.js';
 import { offRoad, onKerb, verticalBend } from './road.js';
@@ -24,7 +24,7 @@ export class Player {
     this.push=this.side=0;
   }
   reset(s,lat,speed=0){
-    Object.assign(this,TR.at(s,lat),{yaw:TR.yawAt(s),u:speed,v:0,r:0,beta:0,travelTurn:0,wheel:0,steer:0,
+    Object.assign(this,TR.at(s,lat),{yaw:TR.yawAt(s),u:speed,v:0,r:0,beta:0,travelTurn:0,sliding:0,dive:0,wheel:0,steer:0,
       gas:0,brake:0,handbrake:0,ax:0,ay:0,push:0,side:0,
       smoke:0,slip:0,lockup:0,wheelSpin:1,drifting:false,kerb:0,thump:0,
       wallAge:1,wallPulse:0,wallSide:0,hit:0,off:false,stuck:0,wrong:0,
@@ -68,7 +68,8 @@ export class Player {
     }
 
     // 2. Every tyre answers to its own slip and load.
-    this.rollTyres(h,cos,sin,mapGrip);
+    this.feelSlide(h);
+    this.rollTyres(h,cos,sin,mapGrip*speedGrip(speed));
 
     // 3. Engine and brakes turn the wheels.
     this.turnWheels(h,c);
@@ -112,7 +113,14 @@ export class Player {
       wheel.omega=wheel.slipX=wheel.slipY=wheel.forceX=wheel.forceY=wheel.along=wheel.across=wheel.scrub=wheel.use=0;
     }
   }
-  rollTyres(h,cos,sin,mapGrip){
+  // 0 with the tail in line, 1 in a full slide. The handbrake starts one, the throttle
+  // holds it, and lifting or braking brings the rear grip back.
+  feelSlide(h){
+    const S=V.slide,angle=blend(Math.abs(this.beta),S.from,S.full)*blend(this.u,4,9);
+    const wanted=Math.max(angle*(1-this.stability())*this.gas,this.handbrake);
+    this.sliding=follow(this.sliding,wanted,wanted>this.sliding?S.build:S.recover,h);
+  }
+  rollTyres(h,cos,sin,grip){
     const L=this.loc;
     let push=0,side=0,turn=0;
     for(const wheel of this.wheels){
@@ -121,7 +129,7 @@ export class Player {
       const angle=wheel.front?wheelAngle(this.steer,Math.sign(wheel.left)):0;
       const co=wheel.front?Math.cos(angle):1,si=wheel.front?Math.sin(angle):0;
       const x=this.u-this.r*wheel.left,y=this.v+this.r*wheel.forward;
-      wheel.roll(h,x*co+y*si,y*co-x*si,mapGrip*wheel.surface);
+      wheel.roll(h,x*co+y*si,y*co-x*si,grip*wheel.surface*(wheel.front?1:1-V.slide.rearLoss*this.sliding));
 
       const forceX=wheel.forceX*co-wheel.forceY*si,forceY=wheel.forceX*si+wheel.forceY*co;
       push+=forceX;
@@ -155,9 +163,9 @@ export class Player {
   }
   move(h,cos,sin,speed){
     const slope=TR.slopeAt(this.loc.s),air=V.drag*speed;
-    const brake=this.bodyBrake(speed);
-    const ax=(this.push-air*this.u)/M-G*slope*cos-brake*this.u;
-    const ay=(this.side-air*this.v)/M+G*slope*sin-brake*this.v;
+    const along=this.slideDrive(speed)-this.bodyBrake(speed);
+    const ax=(this.push-air*this.u)/M-G*slope*cos+along*this.u;
+    const ay=(this.side-air*this.v)/M+G*slope*sin+along*this.v;
 
     // Turning the nose does not change the speed: rotate the velocity into the new body frame.
     const r=this.r+(this.turn/IZ+this.assist(h,ax,ay,speed))*h;
@@ -168,6 +176,11 @@ export class Player {
     this.v=v*ca-u*sa;
     this.ax+=(ax-this.ax)*(1-Math.exp(-h*14));
     this.ay+=(ay-this.ay)*(1-Math.exp(-h*18));
+  }
+  // Sliding tyres slow the car down. The throttle gives most of that back, never more, per m/s of speed.
+  slideDrive(speed){
+    const loss=-(this.push*this.u+this.side*this.v)/M;
+    return V.slide.keep*this.sliding*this.gas*(1-this.handbrake)*Math.max(0,loss)/Math.max(25,speed*speed);
   }
   // The part of the foot brake that works against the travel itself, per m/s of speed.
   // It leaves the tyres free to steer and fades out with the last bit of speed.
@@ -190,11 +203,12 @@ export class Player {
   }
   body(h,cos,sin,push,side,speed){
     this.suspension.step(h,this.loc.s,this.loc.lat,cos,sin,push,side,speed,speed>1?verticalBend(this.loc.s):0);
+    this.dive+=(V.brakes.dive*this.stability()*blend(speed,1,8)-this.dive)*(1-Math.exp(-h*9));
     this.showBody();
   }
   showBody(){
     const body=this.suspension,[fl,fr,rl,rr]=this.wheels;
-    this.heave=body.heave;this.pitch=body.pitch;this.roll=body.roll;
+    this.heave=body.heave;this.pitch=body.pitch+this.dive;this.roll=body.roll;
     this.rideFL=fl.height;this.rideFR=fr.height;this.rideRL=rl.height;this.rideRR=rr.height;
   }
   // What the driver sees and hears of the tyres, from their real slip.

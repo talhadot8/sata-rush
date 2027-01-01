@@ -8,7 +8,7 @@ export const VEHICLE=Object.freeze({
   inertia:2350,                   // kg m2, resistance to turning. Higher feels heavier on turn-in
   pitchInertia:1900,              // kg m2
   rollInertia:560,                // kg m2
-  cgHeight:.53,                   // m. Higher moves more weight under braking, power and cornering
+  cgHeight:.32,                   // m. Higher moves more weight under braking, power and cornering
   frontArm:1.485,                 // m, centre of gravity to the front axle
   rearArm:1.315,                  // m, centre of gravity to the rear axle
   trackWidth:1.952,               // m
@@ -18,8 +18,9 @@ export const VEHICLE=Object.freeze({
 
   // ---- Tyres
   tyre:Object.freeze({
-    frontGrip:1.42,               // friction at the best slip, normal load
-    rearGrip:1.52,                // lower it for an easier slide
+    frontGrip:1.75,               // friction at the best slip, normal load
+    rearGrip:1.9,                 // lower it for an easier slide
+    speedGrip:.01, speedGripTo:70, // share added per m/s of speed, up to this speed. Racing games do this to feel planted
     driveGrip:1.1,                // extra grip for driving and braking over cornering
     slideGrip:.98,                // share of the grip left in a full slide
     hotLoss:.3,                   // grip lost in a fast slide: what makes sliding through a sweeper slow
@@ -58,7 +59,7 @@ export const VEHICLE=Object.freeze({
     efficiency:.83,               // share of the torque that reaches the tyres
     friction:70, frictionPerRpm:.03, // Nm, engine braking
     clutchBite:1150,              // rpm
-    launchGrip:.24,               // Nm per rpm above the bite in first. Lower revs the engine more on a launch
+    launchGrip:.15,               // Nm per rpm above the bite in first. Lower revs the engine more on a launch
     clutchGrip:1.6,               // the same in the other gears
     clutchMax:1500                // Nm
   }),
@@ -87,6 +88,7 @@ export const VEHICLE=Object.freeze({
   brakes:Object.freeze({
     front:1500, rear:700,         // Nm per wheel, full pedal. More takes grip away from the steering
     body:12,                      // m/s2 straight on the body, so it costs no grip. The main setting for brake strength
+    dive:.02,                     // rad the nose dips under it. Only for the eye: real load there would unstick the rear tyres
     hand:4200,                    // Nm per rear wheel
     slip:.1, rearSlip:.08,        // ABS target slip. A lower one at the rear keeps the car straight
     speed:11, handSpeed:14        // pedal travel per second
@@ -99,21 +101,28 @@ export const VEHICLE=Object.freeze({
   aeroBalance:.44,                // share on the front axle
 
   // ---- What the rivals' simpler cars may do: m/s, then m/s2
-  rivals:Object.freeze({topSpeed:88,traction:9.9,braking:11}),
+  rivals:Object.freeze({topSpeed:88,traction:11.5,braking:17}),
 
   // ---- Driver
   throttleRise:5, throttleFall:11, // pedal travel per second
   radius:3.4, minRadius:3.1, maxRadius:6, // m, parking turn
   steering:Object.freeze({
-    time:.17, timeFast:.32,       // s from centre to full at 40 and 220 km/h. Lower is quicker
+    time:.13, timeFast:.24,       // s from centre to full at 40 and 220 km/h. Lower is quicker
     centreTime:.16,
-    soft:.4, softFast:.85,        // 0 to 1, how gentle the steering is around the centre at 40 and 220 km/h
+    soft:.3, softFast:.9,        // 0 to 1, how gentle the steering is around the centre at 40 and 220 km/h
     rate:6.5,                     // rad/s at the road wheels
-    corner:13.5,                  // m/s2 the steering angle is sized for
-    reserve:.11, reserveFast:.1,  // extra angle at low and high speed
+    corner:17,                    // m/s2 the steering angle is sized for at a standstill, more with speedGrip
+    reserve:.08, reserveFast:.1,  // extra angle at low and high speed
     caster:.9,                    // share of a slide the front wheels follow by themselves
     casterFrom:.07,               // slide angle where that has half built up
     lock:.72
+  }),
+  // In a slide the rear tyres give up part of their grip and the front ones keep it, so the car still turns.
+  slide:Object.freeze({
+    from:.12, full:.26,           // rad of slide where that starts and where it is complete
+    build:8, recover:2.5,         // per second
+    rearLoss:.2,                  // share of the rear grip it costs. Higher: easier to hold, slower through the corner
+    keep:.8                       // share of the speed the sliding tyres would cost that the throttle gives back
   }),
   assist:Object.freeze({
     damping:1.6, dampingFast:3.6, // 1/s below 80 and above 220 km/h, calms the nose when it turns faster than the car travels
