@@ -24,7 +24,7 @@ finish. The other paint choices still work.
 
 Graphics in 3.7
 
-Try Neon City, Midnight Quay or Switchyard for new brick storefronts,
+Try Neon Avenue or Harbour Lights for new brick storefronts,
 balconies, glowing shop signs and sidewalks. All tracks have worn asphalt,
 dirt shoulders and illuminated race signage. 
 
@@ -90,7 +90,6 @@ In a solo race the original staggered starting grid is unchanged.
 All four player models have equal acceleration, grip and top speed.
 Computer drivers have 93.1 to 95.5 percent of player pace. They follow
 a planned cornering line and do not get a catch-up boost.
-The orange dots in the track picker mark the three new technical tracks.
 
 Editable game files are under resources/app/game. Original credits and
 licenses remain with the game.

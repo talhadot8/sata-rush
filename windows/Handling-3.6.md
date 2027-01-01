@@ -72,7 +72,7 @@ Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 | Harder launch | `traction.launch` changes the wheelspin, `tyre.driveGrip` the grip |
 | Faster or slower rivals | `skill` in `physics.js`, cornering speed `g` in `setMap` in `track.js` |
 
-Track grip: Alpine 0.84, Quay 0.94, Frostbite 0.87, others 1. Off the road it is multiplied by 0.6.
+Track grip: Glacier Ring 0.84, Harbour Lights 0.94, Frostwood 0.87, others 1. Off the road it is multiplied by 0.6.
 
 ## Chase camera
 
@@ -84,7 +84,8 @@ From the `windows` folder, with Node 24 or newer, `npm test` runs all of these:
 
 - `QA/handling.mjs`: the figures above, wheel loads, slides from each cause, recovery, standing still, display rates.
 - `QA/corners.mjs`: grip against slide through eight corners.
-- `QA/laps.mjs`: a keyboard driver on all 11 maps alone and against the rivals, then random keys.
+- `QA/laps.mjs`: a keyboard driver on all maps alone and against the rivals, then random keys.
+- `QA/layouts.mjs`: every circuit has smooth and varied corners, gentle slopes and room between its parts.
 - `QA/motion.mjs`: body movement, marks, barrier contact and camera.
 
 The test drivers press keys, see the world 0.2 s late and hold a key for at least 0.09 s. Sound, webcam control and real LAN machines need checking by hand.

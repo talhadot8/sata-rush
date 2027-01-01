@@ -79,11 +79,11 @@ for(const map of MAPS){
  }
 }
 console.log('Boundary checks on all tracks, both sides',count)
-T.setMap(MAPS[8])
+T.setMap(pad)
 for(const dir of [-1,1]){
  p.reset(0,0,193/3.6);p.gas=1;p.prog=0
  let impact=0,back=false
- for(let i=0;i<700&&!back;i++){
+ for(let i=0;i<760&&!back;i++){
   // Into the barrier, then the driver steers away until the car is on the road again.
   const steer=i<130?0:impact?-dir:i<184?dir:0
   advanceCar(p,{gas:1,steer,src:'keys',brake:0,level:75},[],[],true,true)

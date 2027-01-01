@@ -1,4 +1,4 @@
-// Keyboard drivers on all 11 maps: one lap alone, one in traffic against the rivals, then random keys.
+// Keyboard drivers on all maps: one lap alone, one in traffic against the rivals, then random keys.
 // node --import ./QA/load.mjs QA/laps.mjs
 import assert from 'node:assert/strict'
 import {performance} from 'node:perf_hooks'

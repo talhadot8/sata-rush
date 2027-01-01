@@ -5,7 +5,7 @@
   "scripts": {
     "start": "electron ./resources/app",
     "preview": "node preview.cjs",
-    "test": "node --import ./QA/load.mjs QA/handling.mjs && node --import ./QA/load.mjs QA/corners.mjs && node --import ./QA/load.mjs QA/laps.mjs && node --import ./QA/load.mjs QA/motion.mjs && node --import ./QA/load.mjs QA/scenery.mjs && node QA/pacing.mjs && node QA/lan.mjs",
+    "test": "node --import ./QA/load.mjs QA/handling.mjs && node --import ./QA/load.mjs QA/corners.mjs && node --import ./QA/load.mjs QA/laps.mjs && node --import ./QA/load.mjs QA/layouts.mjs && node --import ./QA/load.mjs QA/motion.mjs && node --import ./QA/load.mjs QA/scenery.mjs && node QA/pacing.mjs && node QA/lan.mjs",
     "build": "node portable.cjs",
     "build:mac": "node mac.cjs"
   },

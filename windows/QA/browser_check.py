@@ -16,7 +16,7 @@ try:
   errors=[]
   p.on('console',lambda m:errors.append(m.text[:500]) if m.type in ['error','warning'] else None)
   p.on('pageerror',lambda e:errors.append(str(e)))
-  p.add_init_script("""localStorage.setItem('sunset.gfx','"fast"');localStorage.setItem('sunset.map','"city"');localStorage.setItem('sunset.keys100','83');""")
+  p.add_init_script("""localStorage.setItem('sunset.gfx','"fast"');localStorage.setItem('sunset.map','"night"');localStorage.setItem('sunset.keys100','83');""")
   p.goto('http://127.0.0.1:'+port+'/?test')
   p.wait_for_function("window.game && ['menu','welcome'].includes(document.documentElement.dataset.screen)",timeout=120000)
   p.evaluate("game.hold=true");p.wait_for_timeout(650)

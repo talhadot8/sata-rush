@@ -10,7 +10,7 @@ export const HZ=C.hz,LEVEL=75,deg=180/Math.PI
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 
 // A flat pad without walls, so a manoeuvre can take all the room it needs.
-export const pad={...MAPS[2],poly:[[-9000,0,100],[9000,0,100],[9000,-500,100],[-9000,-500,100]],start:2000,height:()=>10}
+export const pad={...MAPS[2],line:null,poly:[[-9000,0,100],[9000,0,100],[9000,-500,100],[-9000,-500,100]],start:2000,height:()=>10}
 
 export function rig(kmh=0,{map=pad,s=0,lat=0,level=LEVEL,radius=C.radius}={}){
  if(T.map!==map)T.setMap(map)
