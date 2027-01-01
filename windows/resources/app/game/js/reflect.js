@@ -2,8 +2,9 @@
 // Only objects on REFLECTED are drawn: sky, road, ground, towers, neon and every light.
 import * as T from 'three';
 import { LIVE } from './carpaint.js';
+import { POINT_SHARE } from './post.js';
 export const REFLECTED = 1; // layer number
-const STEP = .3; // metres the car moves before the next face is worth drawing
+const STEP = .3, JUMP = 8; // metres the car moves before the next face is worth drawing, and before all six are
 
 export function mirror(renderer) {
   const target = new T.WebGLCubeRenderTarget(192, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
@@ -18,12 +19,14 @@ export function mirror(renderer) {
   };
 
   function draw(scene) {
-    const shadows = renderer.shadowMap.autoUpdate, previous = renderer.getRenderTarget();
+    const shadows = renderer.shadowMap.autoUpdate, previous = renderer.getRenderTarget(), share = POINT_SHARE[0];
+    POINT_SHARE[0] = target.height / renderer.domElement.height;
     renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(target, face);
     renderer.render(scene, cube.children[face]);
     renderer.setRenderTarget(previous);
     renderer.shadowMap.autoUpdate = shadows;
+    POINT_SHARE[0] = share;
     face = (face + 1) % 6;
     drawn++;
   }
@@ -51,7 +54,10 @@ export function mirror(renderer) {
       if (!enabled) return reset();
       if (!drawn) anything = hasReflected(scene);
       if (!anything) return; // the still picture of the sky stays in the paint
-      if (drawn >= 6 && drawnAt.distanceToSquared(at) < STEP * STEP) return;
+
+      const moved = drawnAt.distanceTo(at);
+      if (moved > JUMP) drawn = 0;
+      if (drawn >= 6 && moved < STEP) return;
 
       place(at);
       do draw(scene); while (drawn < 6);

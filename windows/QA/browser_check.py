@@ -33,7 +33,7 @@ try:
   print('Speed blur at ~155 km/h',p.evaluate("game.post.u.speed.value"))
   assert p.evaluate('game.post.u.speed.value')>.08
   p.screenshot(path='QA/race39.jpg')
-  p.evaluate('window.renderReal=game.post.comp.render.bind(game.post.comp);game.post.comp.render=()=>{}; for(const r of game.S.field) r.reset(-550,0)')
+  p.evaluate('window.renderReal=game.post.render.bind(game.post);game.post.render=()=>{}; for(const r of game.S.field) r.reset(-550,0)')
   k.press('b');tick(p)
   assert p.evaluate('game.post.u.speed.value')==0
   k.press('b');reset(p,60,0);tick(p)
@@ -92,8 +92,8 @@ try:
   k.up('w');k.up('d')
   k.press('r');reset(p,218,85);k.down('ArrowUp');k.down('ArrowRight');k.down('Space')
   for i in range(8):state=tick(p,.05)
-  print('Drift pose',state,p.evaluate("game.hero.wheels.FL.steer.rotation.y"))
-  assert p.evaluate("game.player.drifting&&game.hero.wheels.FR.steer.rotation.y<game.hero.wheels.FL.steer.rotation.y")
+  print('Drift pose',state,p.evaluate("game.hero.wheelAngle(1)"))
+  assert p.evaluate("game.player.drifting&&game.hero.wheelAngle(-1)<game.hero.wheelAngle(1)")
   p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
   k.up('Space');k.up('ArrowRight');k.up('ArrowUp')
   k.press('r');reset(p,55,40)

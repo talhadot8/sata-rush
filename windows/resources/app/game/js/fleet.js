@@ -45,6 +45,9 @@ class Car {
     this.spin = (this.spin + dSpin) % TURN;
   }
 
+  // The inner front wheel turns further. side: 1 left, -1 right
+  wheelAngle(side) { return wheelAngle(this.steer, side); }
+
   pose({ x, y, z, yaw, pitch = 0, roll = 0, steer = 0, dSpin = 0, rearRate = 1, angles, brake = 0, bob = 0 }) {
     this.group.position.set(x, y, z);
     this.group.rotation.set(0, yaw, 0);
@@ -185,8 +188,8 @@ export class Fleet {
 
     table[at + 24] = car.spin;
     table[at + 25] = car.rearSpin;
-    table[at + 26] = wheelAngle(car.steer, 1);
-    table[at + 27] = wheelAngle(car.steer, -1);
+    table[at + 26] = car.wheelAngle(1);
+    table[at + 27] = car.wheelAngle(-1);
     table[at + 28] = car.brake;
     table[at + 29] = car.lit;
     table[at + 30] = shown && car.glowing && car.model === 'concept' ? 1 : 0;
