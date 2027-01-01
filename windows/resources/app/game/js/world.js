@@ -140,12 +140,11 @@ export function buildWorld(M, kit) {
   setDetail(0);
 
   return {
-    id: M.id, map: M, scene, sun, tufts, glowT: TX.glow(), setDetail,
+    id: M.id, map: M, scene, sun, glowT: TX.glow(), setDetail,
     dispose() {
       disposeScene(scene, kit);
       sun.shadow.map?.dispose();
       sun.dispose();
-      scene.environment?.dispose();
     },
     update(t, dt, focus, cam, showTufts) {
       sky.material.uniforms.time.value = t;

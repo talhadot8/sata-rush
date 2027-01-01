@@ -15,6 +15,7 @@ import { simplifierReady } from './carmesh.js';
 import { Fleet } from './fleet.js';
 import { buildPost } from './post.js';
 import { mirror } from './reflect.js';
+import { REFLECTED } from './scenery/batch.js';
 import { intro } from './intro.js';
 import { keyName,DriverInput } from './controls.js';
 import { Player, Rival, VEHICLE, RaceClock, advanceCar, TireTrails } from './physics.js';
@@ -32,9 +33,9 @@ const show = name => { root.dataset.screen = name; if (name==='race') $('view').
 const renderer = new T.WebGLRenderer({ canvas: $('view'), powerPreference: 'high-performance', antialias: false });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
 const camera = new T.PerspectiveCamera(60, 1.6, .12, 4200), post = buildPost(renderer), sound = new Sound(), hand = new Hand(import.meta.url);
-let world; const mir = mirror(renderer);
-// Detail levels, best first: grass, reflections and shading, live car reflections, shadow size, share of the grass
-const Q = [[1, 1, 1, 4096, 1], [1, 1, 1, 2048, .75], [1, 1, 0, 2048, .5], [1, 0, 0, 2048, .4], [0, 0, 0, 1024, 0], [0, 0, 0, 1024, 0]];
+let world, skyLight; const mir = mirror(renderer);
+// Detail levels, best first: grass, reflections and shading, live car reflections, shadow size
+const Q = [[1, 1, 1, 4096], [1, 1, 1, 2048], [1, 1, 0, 2048], [1, 0, 0, 2048], [0, 0, 0, 1024], [0, 0, 0, 1024]];
 const FAST_DETAIL = 3, FAST_SHARPNESS = .9; // the "fast" choice, in picture pixels per page pixel
 let gfx = store.get('gfx', 'auto'), quality = 0, scale = 1;
 const pacer = new Pacer({ step: store.get('step', 0), onStep(step) { store.set('step', step); applyStep(step); } });
@@ -54,14 +55,13 @@ function setQuality(detail, size = STEPS.find(s => s.detail === detail).scale) {
   if (world) setWorldDetail();
 }
 function setWorldDetail() {
-  const [, , , shadowSize, grassShare] = Q[quality], { shadow } = world.sun;
+  const [, , , shadowSize] = Q[quality], { shadow } = world.sun;
   if (shadow.mapSize.x !== shadowSize) {
     shadow.mapSize.set(shadowSize, shadowSize);
     shadow.map?.dispose();
     shadow.map = null;
   }
 
-  for (const tuft of world.tufts ?? []) tuft.count = Math.max(1, Math.round(tuft.instanceMatrix.count * grassShare));
   world.setDetail?.(quality);
 }
 // The canvas stays as sharp as the display, the picture is drawn smaller and enlarged by the last step.
@@ -90,7 +90,7 @@ async function boot() {
   buildFleets(hi, lo); selectCar(store.get('vehicle','concept')); setPaint(S.paint);
   pm = new T.PMREMGenerator(renderer); studio = buildStudio(pm); studio.add(hero.group); bar(60); await next();
   const trees = {}; tr.scene.traverse(o => { if (o.isMesh) { trees[o.name] = o; const leaf = o.name.endsWith('leaf'); o.material = new T.MeshLambertMaterial({ map: o.material.map, alphaTest: leaf ? .4 : 0, side: leaf ? T.DoubleSide : T.FrontSide, emissive: leaf ? 0x2a2018 : 0, emissiveMap: leaf ? o.material.map : null }); } });
-  kit = { trees, cards, maxAniso: Math.min(12, renderer.capabilities.getMaxAnisotropy()) };
+  kit = { trees, cards, tall: post.tall, maxAniso: Math.min(12, renderer.capabilities.getMaxAnisotropy()) };
   tags=foes.map(f=>{const t=nameTag(); f.group.add(t.sprite); return t;});
   loadMap(S.map); bar(85); grid(); await next();
   // Compile and draw both scenes behind the loading screen, so nothing stalls later
@@ -108,7 +108,7 @@ function buildFleets(hi, lo) {
   hero.group.add(playerFleet.object); rivalFleet.object.add(...foes.map(f => f.group));
   foes.forEach((f, i) => { f.choose('concept'); f.setPaint(...FOES[i]); });
   // Always part of the scene and dark when not needed: adding a light later would recompile every material
-  const beam = new T.SpotLight(0xd8e8ff, 0, 70, .5, .7, 1.4); beam.position.set(0, .8, 2.2); beam.target.position.set(0, -.3, 20); beam.layers.enable(1);
+  const beam = new T.SpotLight(0xd8e8ff, 0, 70, .5, .7, 1.4); beam.position.set(0, .8, 2.2); beam.target.position.set(0, -.3, 20); beam.layers.enable(REFLECTED);
   hero.beam = beam; hero.group.add(beam, beam.target);
 }
 function render() { playerFleet.update(camera); rivalFleet.update(camera); post.render(); }
@@ -132,7 +132,7 @@ async function openMap(id) {
 // Build a circuit, throwing the previous one away
 function loadMap(id) {
   if (world?.id === id) return; const M = mapById(id); if (world) { world.scene.remove(rivalFleet.object, fx.points, smoke.mesh, skids.mesh, hero.group); world.dispose(); }
-  world = buildWorld(M, kit); const e = new T.Scene(), sky = makeSky(M.sky); e.add(sky); world.scene.environment = pm.fromScene(e, 0, .1, 10).texture; world.scene.environmentIntensity = (M.env || 1) * .95; sky.geometry.dispose(); sky.material.dispose();
+  world = buildWorld(M, kit); const e = new T.Scene(), sky = makeSky(M.sky); e.add(sky); skyLight?.dispose(); skyLight = pm.fromScene(e, 0, .1, 10); world.scene.environment = skyLight.texture; world.scene.environmentIntensity = (M.env || 1) * .95; sky.geometry.dispose(); sky.material.dispose();
   world.scene.add(rivalFleet.object,fx.points,smoke.mesh,skids.mesh); setWorldDetail(); pacer.newTrack(); mir.reset(); drawMap();
 }
 // The other player's name, floating above their car

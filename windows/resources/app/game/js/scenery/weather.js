@@ -23,11 +23,11 @@ export function addSea({ M, scene, maxAniso, paint, light }) {
   return t => waves.offset.set(t * .012, t * .02);
 }
 
-export function addSnowfall({ scene }) {
-  const flakes = Float32Array.from({ length: 2600 * 3 }, () => Math.random() * 44), uniforms = { cam: { value: new T.Vector3() }, t: { value: 0 } };
+export function addSnowfall({ scene, kit }) {
+  const flakes = Float32Array.from({ length: 2600 * 3 }, () => Math.random() * 44), uniforms = { cam: { value: new T.Vector3() }, t: { value: 0 }, tall: kit.tall };
   const material = new T.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms,
-    vertexShader: 'uniform vec3 cam; uniform float t; varying float a; void main(){ vec3 q=position+vec3(sin(t*.7+position.y)*.8-t*1.6,-t*2.4,cos(t*.5+position.x)*.8); q=mod(q-cam,44.)-22.+cam; vec4 v=viewMatrix*vec4(q,1.); float d=-v.z; a=smoothstep(.6,3.,d)*smoothstep(22.,12.,d); gl_PointSize=clamp(46./max(d,.4),1.5,9.); gl_Position=projectionMatrix*v; }',
+    vertexShader: 'uniform vec3 cam; uniform float t,tall; varying float a; void main(){ vec3 q=position+vec3(sin(t*.7+position.y)*.8-t*1.6,-t*2.4,cos(t*.5+position.x)*.8); q=mod(q-cam,44.)-22.+cam; vec4 v=viewMatrix*vec4(q,1.); float d=-v.z; a=smoothstep(.6,3.,d)*smoothstep(22.,12.,d); gl_PointSize=tall*clamp(.032/max(d,.4),.001,.00625); gl_Position=projectionMatrix*v; }',
     fragmentShader: 'varying float a; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.95,.97,1.),a*.8*smoothstep(1.,.3,d)); }',
   });
 

@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { LIVE } from './carpaint.js';
 import { POINT_SHARE } from './post.js';
-export const REFLECTED = 1; // layer number
+import { REFLECTED } from './scenery/batch.js';
 const STEP = .3, JUMP = 8; // metres the car moves before the next face is worth drawing, and before all six are
 
 export function mirror(renderer) {
@@ -11,7 +11,7 @@ export function mirror(renderer) {
   const cube = new T.CubeCamera(.6, 900, target), drawnAt = new T.Vector3();
   cube.layers.set(REFLECTED);
   LIVE.uCube.value = target.texture;
-  let face = 0, drawn = 0, anything = false;
+  let face = 0, drawn = 0;
 
   const reset = () => {
     face = drawn = 0;
@@ -42,18 +42,10 @@ export function mirror(renderer) {
     cube.updateMatrixWorld();
   }
 
-  function hasReflected(scene) {
-    let found = false;
-    scene.traverse(o => { found ||= o.isMesh && o.layers.isEnabled(REFLECTED); });
-    return found;
-  }
-
   return {
     reset,
     step(scene, at, enabled) {
       if (!enabled) return reset();
-      if (!drawn) anything = hasReflected(scene);
-      if (!anything) return; // the still picture of the sky stays in the paint
 
       const moved = drawnAt.distanceTo(at);
       if (moved > JUMP) drawn = 0;
