@@ -11,6 +11,7 @@ const COMMON = /* glsl */`varying vec2 u; uniform sampler2D tDepth; uniform mat4
   float zAt(float d){ vec2 p=vec2(iP[2][2]*(d*2.-1.)+iP[3][2],iP[2][3]*(d*2.-1.)+iP[3][3]); return p.x/p.y; }`;
 const mat = (uniforms, fragmentShader) => new T.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false });
 const val = v => ({ value: v });
+export const GLOW_CAP = 1.8; // brightest light bloom may spread, 1 is white
 
 // Glossy ground writes how reflective it is into the picture's spare channel, for the reflection step to read.
 export function glossy(m, from, to) {
@@ -56,6 +57,10 @@ export function buildPost(renderer) {
           col=mix(col,min(rc,vec3(9.)),clamp(fr*gl*wet,0.,.92)*ok); } }
       col+=texture2D(tRays,u).rgb*ray; gl_FragColor=vec4(col,1.); }`);
   const bloom = new UnrealBloomPass(new T.Vector2(256, 256), .33, .53, 1.04);
+  // The sun and its glints are over ten times brighter than anything else. Uncapped, their glow covers the road.
+  const highPass = bloom.materialHighPassFilter;
+  highPass.fragmentShader = highPass.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', `$&
+      texel.rgb *= min( 1., ${GLOW_CAP.toFixed(1)} / max( max( texel.r, texel.g ), max( texel.b, .001 ) ) );`);
   const u = { tDiffuse: val(null), tRays: val(rayRT.texture), speed: val(0), centre: val(new T.Vector2(.5, .56)), car: val(new T.Vector4(.5, .32, .2, .2)), time: val(0), expo: val(1), asp: val(1.6), sun: val(new T.Vector2()), flare: val(0), sharp: val(0), fade: val(1), px: val(new T.Vector2(1, 1)) };
   const fin = mat(u, /* glsl */`varying vec2 u; uniform sampler2D tDiffuse,tRays; uniform float speed,time,expo,asp,flare,sharp,fade; uniform vec2 centre,sun,px; uniform vec4 car;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
