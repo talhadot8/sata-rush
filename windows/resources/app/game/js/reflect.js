@@ -1,13 +1,59 @@
-// Live reflections for the player's car: the surroundings are redrawn into a small cube, a few faces each frame.
+// Live reflections for the player's car: the large things around it are redrawn into a small cube, one face at a time.
+// Only objects on REFLECTED are drawn: sky, road, ground, towers, neon and every light.
 import * as T from 'three';
-import { LIVE } from './car.js';
+import { LIVE } from './carpaint.js';
+import { POINT_SHARE } from './post.js';
+import { REFLECTED } from './scenery/batch.js';
+const STEP = .3, JUMP = 8; // metres the car moves before the next face is worth drawing, and before all six are
+
 export function mirror(renderer) {
-  const rt = new T.WebGLCubeRenderTarget(192, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), cube = new T.CubeCamera(.6, 900, rt); let face = 0, warm = 0;
-  return { reset() { warm = 0; face = 0; LIVE.uLive.value = 0; },
-    step(scene, at, hide, faces) { // hide: things that must not show in the car's own paint
-      if (!faces) { this.reset(); return; }
-      if (cube.coordinateSystem !== renderer.coordinateSystem) { cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem(); }
-      cube.position.set(at.x, at.y + .75, at.z); cube.updateMatrixWorld(); const seen = hide.map(o => o.visible), auto = renderer.shadowMap.autoUpdate, old = renderer.getRenderTarget(); hide.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; LIVE.uLive.value = 0; LIVE.uCube.value = null;
-      for (let n = warm < 6 ? 6 - warm : faces; n > 0; n--) { renderer.setRenderTarget(rt, face); renderer.render(scene, cube.children[face]); face = (face + 1) % 6; warm++; }
-      hide.forEach((o, i) => { o.visible = seen[i]; }); renderer.shadowMap.autoUpdate = auto; renderer.setRenderTarget(old); LIVE.uCube.value = rt.texture; LIVE.uLive.value = 1; } };
+  const target = new T.WebGLCubeRenderTarget(192, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+  const cube = new T.CubeCamera(.6, 900, target), drawnAt = new T.Vector3();
+  cube.layers.set(REFLECTED);
+  LIVE.uCube.value = target.texture;
+  let face = 0, drawn = 0;
+
+  const reset = () => {
+    face = drawn = 0;
+    LIVE.uLive.value = 0;
+  };
+
+  function draw(scene) {
+    const shadows = renderer.shadowMap.autoUpdate, previous = renderer.getRenderTarget(), share = POINT_SHARE[0];
+    POINT_SHARE[0] = target.height / renderer.domElement.height;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(target, face);
+    renderer.render(scene, cube.children[face]);
+    renderer.setRenderTarget(previous);
+    renderer.shadowMap.autoUpdate = shadows;
+    POINT_SHARE[0] = share;
+    face = (face + 1) % 6;
+    drawn++;
+  }
+
+  function place(at) {
+    if (cube.coordinateSystem !== renderer.coordinateSystem) {
+      cube.coordinateSystem = renderer.coordinateSystem;
+      cube.updateCoordinateSystem();
+    }
+
+    drawnAt.copy(at);
+    cube.position.set(at.x, at.y + .75, at.z);
+    cube.updateMatrixWorld();
+  }
+
+  return {
+    reset,
+    step(scene, at, enabled) {
+      if (!enabled) return reset();
+
+      const moved = drawnAt.distanceTo(at);
+      if (moved > JUMP) drawn = 0;
+      if (drawn >= 6 && moved < STEP) return;
+
+      place(at);
+      do draw(scene); while (drawn < 6);
+      LIVE.uLive.value = 1;
+    },
+  };
 }

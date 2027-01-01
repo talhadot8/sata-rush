@@ -1,5 +1,6 @@
 // The circuit: a closed spline sampled every ~3 m, plus everything that asks "where am I on it".
 import * as T from 'three';
+import { cornerSpeed } from './tyre.js';
 export const HALF = 7, WALL = 11.6;
 export let map, LEN, N, STEP, X, Z, Y, TX, TZ, K, VMAX, YAW;
 // A path is { length, point(distance) -> [x, z, tangentX, tangentZ] }.
@@ -21,12 +22,13 @@ export function setMap(m) {
   const path = m.line ? flowing(m.line) : cornered(m.poly); map = m; LEN = path.length; N = Math.round(LEN / 3); STEP = LEN / N;
   [X, Z, Y, TX, TZ, K, VMAX, YAW] = Array.from({ length: 8 }, () => new Float32Array(N));
   for (let i = 0; i < N; i++) { const [x, z, tx, tz] = path.point(i * STEP + m.start); X[i] = x; Z[i] = z; TX[i] = tx; TZ[i] = tz; YAW[i] = Math.atan2(tx, tz); Y[i] = m.height(i / N * Math.PI * 2); }
+  clearSquares();
   const raw = Float32Array.from(YAW, (y, i) => wrapA(YAW[idx(i + 1)] - YAW[idx(i - 1)]) / (2 * STEP)), w = m.line ? 3 : 5;
   for (let i = 0; i < N; i++) { let s = 0; for (let j = -w; j <= w; j++) s += raw[idx(i + j)]; K[i] = s / (2 * w + 1); }
   // Fastest sensible speed at each point: grip limit in the corner, then braking distance backwards.
-  const g = 12.5 * (m.grip || 1);
-  for (let i = 0; i < N; i++) VMAX[i] = Math.min(88, Math.sqrt(g / Math.max(Math.abs(K[i]), 1e-4)));
-  for (let n = 2 * N; n > 0; n--) { const i = idx(n), j = idx(n + 1); VMAX[i] = Math.min(VMAX[i], Math.sqrt(VMAX[j] ** 2 + 2 * 8.5 * (m.grip || 1) * STEP)); }
+  const g = 14.5 * (m.grip || 1);
+  for (let i = 0; i < N; i++) VMAX[i] = cornerSpeed(Math.abs(K[i]), g);
+  for (let n = 2 * N; n > 0; n--) { const i = idx(n), j = idx(n + 1); VMAX[i] = Math.min(VMAX[i], Math.sqrt(VMAX[j] ** 2 + 2 * 13 * (m.grip || 1) * STEP)); }
 }
 export const wrapA = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 export const idx = i => ((i % N) + N) % N;
@@ -39,11 +41,72 @@ export function at(s, lat, out = {}) {
   const tx = lerp(TX, s), tz = lerp(TZ, s);
   out.x = lerp(X, s) - tz * lat; out.z = lerp(Z, s) + tx * lat; out.y = heightAt(s); return out;
 }
+// A grid over the land. Each square remembers, from the first time something asks, the stretches of track that can be
+// closest to a point inside it, so a full search looks at a few samples instead of all of them.
+const SQUARE = 40, REACH = 3200, ACROSS = REACH * 2 / SQUARE, MARGIN = SQUARE * Math.SQRT2 + .01; // metres
+const RUN = 8; // samples per run; each run knows its middle sample and how far its others lie from that
+let squares = [], runs = [], everything;
+function clearSquares() {
+  squares = new Array(ACROSS * ACROSS);
+  everything = Int32Array.of(0, N);
+  runs = [];
+
+  for (let from = 0; from < N; from += RUN) {
+    const to = Math.min(N, from + RUN), middle = (from + to) >> 1;
+    let radius = 0;
+    for (let i = from; i < to; i++) radius = Math.max(radius, Math.hypot(X[i] - X[middle], Z[i] - Z[middle]));
+    runs.push({ from, to, x: X[middle], z: Z[middle], radius });
+  }
+}
+// Pairs of first and last-plus-one sample, in order.
+function stretchesNear(column, row) {
+  const x = (column + .5) * SQUARE - REACH, z = (row + .5) * SQUARE - REACH, found = [];
+  let closest = Infinity;
+  for (const run of runs) closest = Math.min(closest, (run.x - x) ** 2 + (run.z - z) ** 2);
+
+  const limit = Math.sqrt(closest) + MARGIN;
+  for (const run of runs) {
+    if ((run.x - x) ** 2 + (run.z - z) ** 2 > (limit + run.radius) ** 2) continue;
+    if (found.at(-1) === run.from) found[found.length - 1] = run.to; else found.push(run.from, run.to);
+  }
+
+  return Int32Array.from(found);
+}
+function stretchesAround(x, z) {
+  const column = Math.floor((x + REACH) / SQUARE), row = Math.floor((z + REACH) / SQUARE);
+  if (!(column >= 0 && row >= 0 && column < ACROSS && row < ACROSS)) return everything;
+  return squares[row * ACROSS + column] ??= stretchesNear(column, row);
+}
+function closestOfAll(x, z) {
+  const stretches = stretchesAround(x, z);
+  let best = Infinity, closest = 0;
+
+  for (let k = 0; k < stretches.length; k += 2) {
+    for (let i = stretches[k]; i < stretches[k + 1]; i++) {
+      const dx = X[i] - x, dz = Z[i] - z, d = dx * dx + dz * dz;
+      if (d < best) { best = d; closest = i; }
+    }
+  }
+
+  return closest;
+}
+function closestNear(x, z, hint) {
+  let best = Infinity, closest = 0;
+
+  for (let n = hint - 14; n < hint + 15; n++) {
+    const i = idx(n), d = (X[i] - x) ** 2 + (Z[i] - z) ** 2;
+    if (d < best) { best = d; closest = i; }
+  }
+
+  return closest;
+}
 // Closest place on the track. hint = sample index from last time (-1 searches everything).
-export function locate(x, z, hint = -1) {
-  let best = 1e18, b = 0;
-  const from = hint < 0 ? 0 : hint - 14, to = hint < 0 ? N : hint + 15;
-  for (let n = from; n < to; n++) { const i = idx(n), d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < best) { best = d; b = i; } }
+export function locate(x, z, hint = -1, out = {}) {
+  const b = hint < 0 ? closestOfAll(x, z) : closestNear(x, z, hint);
   const dx = x - X[b], dz = z - Z[b], along = dx * TX[b] + dz * TZ[b];
-  return { i: b, s: b * STEP + along, lat: -dx * TZ[b] + dz * TX[b], d: Math.sqrt(best) };
+  out.i = b;
+  out.s = b * STEP + along;
+  out.lat = -dx * TZ[b] + dz * TX[b];
+  out.d = Math.sqrt(dx ** 2 + dz ** 2);
+  return out;
 }

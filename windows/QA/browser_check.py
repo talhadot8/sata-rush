@@ -2,9 +2,9 @@
 from playwright.sync_api import sync_playwright
 import os
 def reset(p,s=60,speed=100):
- p.evaluate("""([s,speed])=>{game.player.reset(s,0);Object.assign(game.player,{u:speed/3.6,gas:1,prog:s});game.S.camYaw=null;game.S.clock=0;}""",[s,speed])
+ p.evaluate("""([s,speed])=>{game.player.reset(s,0,speed/3.6);Object.assign(game.player,{gas:1,prog:s});game.S.camYaw=null;game.S.clock=0;}""",[s,speed])
 def tick(p,dt=1/24):
- return p.evaluate("""dt=>{game.S.t+=dt;game.tick(dt);const a=game.player;return [Math.hypot(a.u,a.v)*3.6,a.hit,a.smoke,a.handbrake,a.u,a.v,a.steer,a.loc.lat,document.querySelector('#handbrake').innerText]}""",dt)
+ return p.evaluate("""dt=>{game.S.t+=dt;game.tick(dt);const a=game.player;return [Math.hypot(a.u,a.v)*3.6,a.hit,a.smoke,a.handbrake,a.u,a.v,a.steer,a.loc.lat]}""",dt)
 
 import subprocess
 server=subprocess.Popen(['node','-e',"""const n=require('./server.js');const s=n.serve(require('path').resolve('game')); n.listen(s,0,'127.0.0.1').then(v=>console.log(v))"""],cwd='resources/app',stdout=subprocess.PIPE)
@@ -33,7 +33,7 @@ try:
   print('Speed blur at ~155 km/h',p.evaluate("game.post.u.speed.value"))
   assert p.evaluate('game.post.u.speed.value')>.08
   p.screenshot(path='QA/race39.jpg')
-  p.evaluate('window.renderReal=game.post.comp.render.bind(game.post.comp);game.post.comp.render=()=>{}; for(const r of game.S.field) r.reset(-550,0)')
+  p.evaluate('window.renderReal=game.post.render.bind(game.post);game.post.render=()=>{}; for(const r of game.S.field) r.reset(-550,0)')
   k.press('b');tick(p)
   assert p.evaluate('game.post.u.speed.value')==0
   k.press('b');reset(p,60,0);tick(p)
@@ -47,8 +47,8 @@ try:
     tick(p,1/60)
     vals.append(p.evaluate("game.hero.body.position.y"))
    print('Body movement at',speed,'km/h',min(vals),max(vals))
-   if speed<200:assert max(map(abs,vals))==0
-   else:assert max(vals)-min(vals)>.015
+   # The springs carry the body: always moving a little, never jumping.
+   assert .0005<max(vals)-min(vals)<.04
    assert abs(p.evaluate("game.post.u.speed.value")-.13)<1e-6
   reset(p,60,0);tick(p)
 
@@ -63,39 +63,28 @@ try:
   for key in ['ArrowUp','w']:
    k.press('r');reset(p)
    k.down(key);k.down('Space')
-   for i in range(36):
-    state=tick(p,.05)
-    if i==34:assert state[0]>0
-   assert state[0]==0,state
-   k.up('Space')
-   state=tick(p,1/60)
-   print(key,'first frame after release',state[0])
-   assert state[0]>0 and state[3]==0
-   k.press('r');reset(p);k.down('Space')
    for i in range(10):state=tick(p,.05)
    k.up('Space')
-   v=tick(p,1/60)
-   print(key,'mid-stop',state[0],'->',v[0])
-   assert v[0]>state[0] and v[3]==0
+   for i in range(4):v=tick(p,.05)
+   print(key,'handbrake',state[0],'-> released',v[0])
+   assert state[0]<95 and v[0]>state[0] and v[3]==0
    k.up(key)
-  k.press('r');reset(p,218,86);k.down('w');k.down('d');k.down('Space')
-  smoke=0;impact=0
-  for i in range(44):
-   if i==9:k.up('d')
-   if i==10:k.up('Space')
-   if i==11:k.down('d')
-   state=tick(p,.05);smoke=max(smoke,state[2]);impact=max(impact,state[1])
-  print('Steering released before Space',state[0],state[3],smoke,impact)
-  assert state[0]>65 and state[3]==0 and smoke>.06 and impact==0
-  print('Trails',p.evaluate("game.trails.count"))
-  assert p.evaluate("game.trails.count")>0
-  k.up('w');k.up('d')
-  k.press('r');reset(p,218,85);k.down('ArrowUp');k.down('ArrowRight');k.down('Space')
-  for i in range(8):state=tick(p,.05)
-  print('Drift pose',state,p.evaluate("game.hero.wheels.FL.steer.rotation.y"))
-  assert p.evaluate("game.player.drifting&&game.hero.wheels.FR.steer.rotation.y<game.hero.wheels.FL.steer.rotation.y")
-  p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
-  k.up('Space');k.up('ArrowRight');k.up('ArrowUp')
+  for brake in ['Space','s']:
+   k.press('r');reset(p,218,85);k.down('ArrowUp');k.down('ArrowRight')
+   for i in range(6):tick(p,.05)
+   k.down(brake)
+   for i in range(6):tick(p,.05)
+   k.up(brake)
+   for i in range(10):state=tick(p,.05)
+   print(brake,'slide',state,p.evaluate("game.trails.count"))
+   # The handbrake starts a slide, the foot brake does not.
+   assert p.evaluate("game.player.drifting")==(brake=='Space')
+   if brake=='Space':
+    assert p.evaluate("game.trails.count>0") and state[2]>.3
+    # The front wheels countersteer while the car slides to the right.
+    assert p.evaluate("game.hero.wheelAngle(1)")>0
+    p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
+   k.up('ArrowRight');k.up('ArrowUp')
   k.press('r');reset(p,55,40)
   for a in ['a','ArrowLeft','d','ArrowRight']:
    k.down(a);k.down(a);state=tick(p,.05);k.up(a)

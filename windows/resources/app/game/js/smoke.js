@@ -43,13 +43,13 @@ export function tireSmoke(){
   const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;mesh.renderOrder=5;
   const pool=Array.from({length:count},()=>({life:0}));
   let head=0,carry=0,prev=null;
-  const reset=()=>{for(const q of pool)q.life=0;geo.instanceCount=0;prev=null;carry=0};
+  const reset=()=>{for(const q of pool)q.life=0;geo.instanceCount=0;mesh.visible=false;prev=null;carry=0};
   reset();
   function step(p,dt,slope){
     const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw);
     const now={x:p.x-sn*1.32,z:p.z-cs*1.32,y:p.y+.13-slope*1.32,sn,cs};
     const amount=p.off?0:p.smoke;
-    if(amount>.035 && p.u>5){
+    if(amount>.035){
       const rate=26+amount*29;
       carry+=dt*rate;
       for(;carry>=1;carry--){
@@ -76,7 +76,8 @@ export function tireSmoke(){
       shape.setXYZW(i++,q.size*(.47+3.35*Math.pow(f,.72)),q.opacity*(1-f)**2,q.angle+q.turn*f,0);
       q.x+=q.vx*dt;q.z+=q.vz*dt;q.y+=q.vy*dt;q.age+=dt;
     }
-    geo.instanceCount=i;pos.needsUpdate=shape.needsUpdate=true;
+    geo.instanceCount=i;mesh.visible=i>0;
+    if(i)pos.needsUpdate=shape.needsUpdate=true;
   }
   return {mesh,reset,step};
 }
@@ -93,7 +94,8 @@ export function skidMesh(trails){
   mesh.frustumCulled=false;
   return {mesh,update(){
     if(!trails.dirty)return;
-    geometry.setDrawRange(0,trails.count*12);
+    mesh.visible=trails.count>0;
+    geometry.setDrawRange(0,trails.count*6);
     position.needsUpdate=true;
     trails.dirty=false;
   }};

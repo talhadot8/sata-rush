@@ -1,70 +1,84 @@
-# SaTa Rush 3.6 driving notes
+# SaTa Rush handling notes
 
-The Windows game uses JavaScript modules, Three.js r187 and WebGL 2 inside Electron 45.8.2 (Chromium 156.0.8078.159). The executable still carries an older Windows file-resource version. The app version is in resources/app/package.json. The four cars share the same handling settings. The chat preview uses the same player, inputs, clock, contact solver and tracks with a lighter renderer.
+How the car drives, how the model works and what to change when you tune it. All four cars share one setup. Every value you would tune is in `resources/app/game/js/setup.js`.
 
-## First drive
+## Driving
 
-Accelerate with W or ↑. Steer with A/D or ←/→. Hold S or ↓ to brake. Once the car reaches zero, holding it for another 0.18 s engages reverse. W brakes out of reverse before moving forward. Simultaneous W and S brakes.
+- W or ↑ accelerates, A/D or ←/→ steer. Steering builds up while you hold the key. A tap is a nudge, more so at speed.
+- S or ↓ is the strong brake. Hold it after the car has stopped to reverse.
+- Space is the handbrake. With the wheel turned it locks the rear wheels and swings the tail out. Going straight it brakes like S.
+- R resets, C changes the camera, P pauses. The pause screen has the sensitivity and turning radius sliders.
 
-At about 85 km/h, press Space with a steering key for about 0.3–0.4 s. Release Space while holding W or ↑. Keep steering for the bend. Briefly steer the other way to reduce the heading change if the rear comes around too far. Release the steering key as the car lines up with the road. The DRIFT lamp measures rear slip and the difference between heading and travel. Space on its own gives a straight stop. A straight tap with no accelerator stays engaged until the driver takes over.
+**Starting a slide.** Turn in, pull the handbrake for a moment, then get on the throttle. Nothing else breaks the tail loose: braking, lifting and full throttle in a corner keep their grip.
 
-R resets the car. C cycles cameras. P or Escape pauses. B toggles speed blur. M toggles sound. The Windows pause screen also has the turning radius and sensitivity controls. Keyboard sensitivity starts at 75 for a new profile. Saved choices carry over. A lower radius gives a tighter low-speed turn. Actual high-speed turning depends on load, speed and available grip.
+**Ending a slide.** Press S. Stability control eases the rear brakes and straightens the car in about half a second, whatever you do with the steering. It is off while Space swings the tail. Braking in a corner leaves more than 80% of the steering.
 
-## What changed
+**Holding it.** Keep the steering key and the throttle down. The throttle keeps most of your speed. Lifting tightens the slide and brings the rear grip back. Let go of the steering key and the car straightens within about a second. Steering the other way is quicker.
 
-| File under resources/app | Repair |
+**When to use it.** In hairpins a slide is faster than gripping. In ordinary 90 degree corners it is about even. In fast bends gripping is faster.
+
+## Measured
+
+| | |
 |---|---|
-| game/js/physics.js | Removed the forced yaw and sideslip targets, timed velocity scaling and wall heading snap. Added one settings block, an axle force model, gear-safe low-speed motion, fixed steps, interpolation, collision progress correction, wheel angles and a bounded trail buffer. |
-| game/js/controls.js | Replaced the old brake latch with shared continuous key state, independent aliases, tap retention, opposing-input priority and reverse timing. |
-| game/js/main.js | Connected keyboard, touch and webcam controls to the same simulation. Centralized blur and pause cleanup, fixed countdown timing, added the radius control, improved camera following and used measured slip for the HUD. |
-| game/js/car.js | Inner and outer front wheels steer independently. Player wheel rotation integrates tire speed and slip. |
-| game/js/smoke.js | Kept the existing instanced smoke. Added a single bounded mesh for paired rubber marks. |
-| game/index.html and package.json | Added the pause adjustment and updated the version and control hint. |
-
-README.txt and QA are in the extracted folder. The maps, car assets, garage, paints, local server, networking protocol, webcam recognition, sound and existing speed blur remain in place. The backup is the separate 3.5 build. Extract to a fresh folder to keep that version available.
+| 0 to 100, 0 to 200 km/h | 2.5 s, 7.6 s |
+| Top speed | 319 km/h |
+| 100 to 0, 200 to 0 km/h with S | 19 m, 75 m (about 2 g, stronger than a real car) |
+| Cornering at 50, 80, 120, 200, 260 km/h | 1.7, 2.0, 2.2, 2.9, 3.4 g (a road car does 1.0 to 1.5) |
+| Body roll at the limit, dive, squat | 1.9 to 3.1°, 2.0°, 1.3° |
+| Nose starts turning after a key press | about 0.06 s |
+| Slide held by the throttle at 60 to 210 km/h | about 31° |
 
 ## How it works
 
-In 3.5, Space plus steering took a separate path that set yaw rate and drove sideslip toward 0.031 radians. This limited the slide to about 1.8 degrees and bypassed the axle forces. Two steering ramps and frame-dependent tap handling affected response. Reverse could engage at positive speed. The physics substep duration changed with the display rate.
+The simulation runs 480 times a second, whatever the display does. Each step:
 
-The new wheelbase is the sum of distances from the body origin to the measured wheel centres. At low speed, rear-axle radius R = L / tan(δ), yaw rate = u / R, and the centre of mass has lateral speed from rotation around that rear axle. The inner and outer front wheels follow different arcs. At speed the front and rear slip angles drive nonlinear lateral forces. Each axle limits its longitudinal and lateral force through a friction ellipse. A brake pull while turning reduces rear cornering capacity. The yaw moment comes from the axle forces and dissipative damping. The velocity vector is resolved back into the new body frame after each step. As grip returns, counter-steering changes the front force and yaw moment.
+1. **Tyres** (`tyre.js`). Each of the four tyres has its own slip, load and force. Force rises with slip to a peak at about 7.5 degrees, then drops a little. Driving, braking and cornering share that one peak. A tyre that slides fast gets hot and loses more. Grip is above that of a real car and grows with speed, as in Need for Speed and Burnout. In a slide the rear tyres give up part of it and the front ones keep it, so the car still turns.
+2. **Engine and gearbox** (`drivetrain.js`). The engine has a torque curve and revs of its own. A clutch and a seven speed automatic connect it to the rear wheels through a limited-slip differential. Traction control keeps the grip in a corner and lets go in a slide, so the throttle can hold it.
+3. **Brakes.** Part of the foot brake acts on the wheels, where ABS holds each one near its best slip. The larger part slows the car directly, so the tyres stay free to steer. The handbrake has no ABS.
+4. **Body** (`suspension.js`, `road.js`). The body sits on four springs and dampers with anti-roll bars. It rises, dives and rolls, and that decides how much load each tyre carries. Kerbs, the rough shoulder, small bumps and crests all push on it.
+5. **Steering** (`steering.js`). The angle is limited to what the tyres can use at that speed. In a slide the front wheels follow the direction of travel by themselves, as caster does on a real car.
 
-This is a calibrated arcade model. Longitudinal slip is estimated from force demand and locking. There is no per-wheel suspension, tire temperature, independent wheel inertia or measured tire data. The grip figures are deliberately high to suit these circuits. Straight-line Space braking requests the force needed to reach zero in 1.8 s from 100 km/h. A finite tire force limit, cornering and road surface affect the actual time. Slower stops can finish sooner and faster entries take longer. The game no longer forces velocity to zero at a deadline.
+There is no drift mode. A slide is what happens when the rear tyres pass their peak. Two small helpers work on the car: one calms the nose when it turns faster than the car travels, one pushes back when the slide passes 34 degrees. Both work harder on the foot brake.
+
+Keep the same version on all LAN machines.
 
 ## Tuning
 
-Edit VEHICLE at the top of resources/app/game/js/physics.js, then relaunch. Keep identical settings on all LAN machines. The pause slider overrides the default low-speed radius. Dimensions and inertia use the existing model and 3.5 values. Grip, tire response and damping are gameplay calibrations.
+Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 
-| Group | Values |
+| You want | Change |
 |---|---|
-| Chassis | 1,500 kg, 2,300 kg·m² yaw inertia, CG height 0.46 m, front/rear arms 1.485/1.315 m, wheelbase 2.80 m, front track 1.952 m, wheel radius 0.384 m, gravity 9.81 m/s² |
-| Steering | Radius 3.4 m, range 3.1–6.0 m, equivalent maximum 39.47° by default and 42.09° at tightest. At sensitivity 50, 0.150 s to full lock and 0.115 s to centre. Sensitivity 1–100 scales response from 0.35× to 6.4×. Default 75 gives 1.95×. |
-| Speed response | Low-speed geometry to 4 m/s, full dynamic model at 9 m/s, reverse stays geometric. Steering envelope uses 21 m/s² and 0.12 rad reserve. |
-| Drive | 17,250 N maximum drive, 560 kW, forward governor 88 m/s (316.8 km/h), reverse 7,500 N and 7 m/s (25.2 km/h). Throttle rise/fall 5/10 per second. Minimum turn throttle factor 0.97 to 0.39 between 22 and 28 m/s. |
-| Resistance | Engine coast 1.4 m/s², rolling resistance 180 N, aerodynamic drag 0.78 × speed squared in newtons with speed in m/s. |
-| Brakes | Service 15,750 N, rise 10 per second, reverse delay 0.18 s. Space target 1.80 s, rise 25 per second, minimum requested deceleration 8 m/s², peak straight force 29,724 N on standard asphalt, 24% cornering reserve. |
-| Tires | Longitudinal/lateral factors 2.02/2.15, front/rear grip multipliers 1/1.09, load weighting 0.36, dimensionless slip stiffness 12 and lateral stiffness factors 13/16 per radian. Alpine 0.84, Quay 0.94, Frostbite 0.87, other tracks 1.0. Shoulder multiplier 0.53. |
-| Drift | Starts above 5 m/s with full effect by 12 m/s. Peak rear lock fraction 0.88, full grip recovery in up to 0.16 s. Brake redistribution reduces front/rear demand by up to 92%/50% during initiation. Full effect through 0.45 s then fades by 1.10 s. Lock modulation 0.05–0.19 rad. |
-| Damping | Base yaw damping 1.1 per second. Braking adds up to 2 per second per brake input. Slip damping adds up to 5 + 0.12 × speed per second. |
-| Timing | 120 Hz control and race updates, two 1/240 s tire and collision substeps, rendered pose interpolation. Catch-up limited to 0.25 s per frame after a stall. 256 paired skid segments and 128 pooled smoke particles. |
+| More slide | `tyre.rearGrip` down (1.9 to 1.86). Or `suspension.rearBar` up |
+| Less slide | `tyre.rearGrip` up |
+| Slides from the throttle alone | `traction.slip` up to 0.1, `traction.slow` and `traction.fast` up to allow it at higher speed |
+| More slide when you lift | `traction.overrun` up, or `cgHeight` up |
+| Wider slides | `assist.easeFrom` and `assist.easeTo` up, `steering.caster` down a little |
+| Faster slides | `slide.rearLoss` down, `slide.keep` up. In quick bends `tyre.hotLoss` down |
+| More grip everywhere | `tyre.frontGrip`, `tyre.rearGrip` and `steering.corner` up together, by the same share |
+| More grip only at speed | `tyre.speedGrip` up |
+| Quicker steering | `steering.time` and `steering.timeFast` down |
+| Sharper response to a tap | `steering.soft` and `steering.softFast` down |
+| Calmer at high speed | `assist.dampingFast` up |
+| Heavier | `inertia` up (slower to turn in), `suspension.frontSpring` and `rearSpring` down (more lean and dive) |
+| The brake ends a slide sooner | `assist.brakeHelp` up |
+| Stronger or weaker brakes | `brakes.body` up or down. `brakes.front` and `brakes.rear` take grip away from the steering |
+| Harder launch | `traction.launch` changes the wheelspin, `tyre.driveGrip` the grip |
+| Faster or slower rivals | `skill` in `physics.js`, cornering speed `g` in `setMap` in `track.js` |
 
-## Validation and limits
+Track grip: Alpine 0.84, Quay 0.94, Frostbite 0.87, others 1. Off the road it is multiplied by 0.6.
 
-The supplied QA scripts exercise the actual modules. Results from this build are in QA. Run the following from the extracted directory in Node 24 or newer to repeat the numerical and loopback tests.
+## Chase camera
 
-    node --import ./QA/load.mjs QA/handling.mjs
-    node QA/lan.mjs
+`chase.js` follows the direction of travel, so a slide shows the side of the car. It drops back under power, closes in under braking and leans a little with the body. Kerbs, the shoulder and high speed shake it along smooth waves. The path is the same at 30, 60 and 144 fps.
 
-The optional QA/browser_check.py uses Python Playwright with Chromium, the local server, and Node. It sends keyboard events, checks UI state, renders sample frames and manually advances the simulation for deterministic tests. It writes two screenshots into QA. Set CHROMIUM to a browser executable if needed.
+## Checks
 
-The scripted tests cover 15, 20, 30, 60, 90, 120, 144 and 240 simulated render frames per second. Simulation timing is separate from how many frames a graphics card can draw. The LAN test runs clients on one computer. The thumb test feeds a synthetic gesture to the controller. Native Windows launch, physical webcam recognition, separate LAN devices, internet rooms and real GPU frame rates still require hardware testing.
+From the `windows` folder, with Node 24 or newer, `npm test` runs all of these:
 
-## References consulted
+- `QA/handling.mjs`: the figures above, wheel loads, slides from each cause, recovery, standing still, display rates.
+- `QA/corners.mjs`: grip against slide through eight corners.
+- `QA/laps.mjs`: a keyboard driver on all 11 maps alone and against the rivals, then random keys.
+- `QA/motion.mjs`: body movement, marks, barrier contact and camera.
 
-- [Three.js Timer](https://threejs.org/docs/pages/Timer.html) and [WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html) for timing, visibility and animation loop integration.
-- [Electron process model](https://www.electronjs.org/docs/latest/tutorial/process-model) and [MDN physical keyboard codes](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) for the renderer and input path.
-- [MathWorks vehicle body](https://www.mathworks.com/help/vdynblks/ref/vehiclebody3dof.html) and [steering geometry](https://www.mathworks.com/help/vdynblks/ref/kinematicsteering.html) for body forces, yaw and Ackermann geometry.
-- [Project Chrono tire models](https://api.projectchrono.org/wheeled_tire.html) and [Cannon-es RaycastVehicle](https://github.com/pmndrs/cannon-es/blob/master/src/objects/RaycastVehicle.ts) for combined slip and limiting force demands. Chrono is BSD-3-Clause and Cannon-es is MIT. The lighter axle approach fits the track-height solver and avoids a full raycast suspension engine.
-- [Stanford Dynamic Design Lab](https://ddl.stanford.edu/publications/thesis/dynamics-and-control-drifting-automobiles) for rear saturation and [Glenn Fiedler](https://gafferongames.com/post/fix_your_timestep/) for fixed simulation with interpolated rendering.
-
-These sources informed the design. The vehicle code was implemented for this game. No new runtime dependency or third-party controller was imported.
+The test drivers press keys, see the world 0.2 s late and hold a key for at least 0.09 s. Sound, webcam control and real LAN machines need checking by hand.
