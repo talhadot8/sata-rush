@@ -492,7 +492,7 @@ $('cal-cancel').onclick = () => { hand.stop(); S.mode = root.dataset.mode = 'key
 $('resume').onclick = () => pause(); $('restart').onclick = startRace; $('again').onclick = () => S.mp ? backToLobby() : startRace(); for (const id of ['quit', 'fin-menu']) $(id).onclick = toMenu; $('mute').onclick = mute; $('pausebtn').onclick = () => pause();
 hand.onlost = () => { if (playing() && !S.mp) pause(true); };
 const pickMap = id => { S.map = id; store.set('map', id); for (const b of $('maps').children) b.setAttribute('aria-checked', b.dataset.map === id); $('map-note').textContent = mapById(id).note; };
-$('maps').innerHTML = MAPS.map(m => `<button role="radio" data-map="${m.id}"><img src="assets/map-${({quay:"city",dunes:"desert",ridge:"alpine",switch:"city",ice:"alpine",razor:"desert"})[m.id]||m.id}.webp" alt="" width="160" height="90"><img class="route" alt="" src="assets/${m.id}.svg"><span>${m.name}</span></button>`).join(''); $('maps').onclick = e => { const b = e.target.closest('[data-map]'); if (b) pickMap(b.dataset.map); }; pickMap(S.map);
+$('maps').innerHTML = MAPS.map(m => `<button role="radio" data-map="${m.id}"><img src="assets/map-${m.id}.webp" alt="" width="160" height="90"><img class="route" alt="" src="assets/${m.id}.svg"><span>${m.name}</span></button>`).join(''); $('maps').onclick = e => { const b = e.target.closest('[data-map]'); if (b) pickMap(b.dataset.map); }; pickMap(S.map);
 
 // ---- Two players
 const me = () => ({ v: 1, name: Net.cleanName($('nick').value), paint: S.paint, vehicle:S.vehicle });
