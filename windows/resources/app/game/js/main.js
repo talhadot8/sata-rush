@@ -32,8 +32,8 @@ const renderer = new T.WebGLRenderer({ canvas: $('view'), powerPreference: 'high
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
 const camera = new T.PerspectiveCamera(60, 1.6, .12, 4200), post = buildPost(renderer), sound = new Sound(), hand = new Hand(import.meta.url);
 let world; const mir = mirror(renderer);
-// Graphics levels, best first: pixel ratio cap, grass, reflections and shading, live car reflections (cube faces a frame), shadow size, share of the grass
-const Q = [[2, 1, 1, 2, 4096, 1], [1.5, 1, 1, 1, 2048, .75], [1.15, 1, 1, 0, 2048, .5], [.9, 1, 0, 0, 2048, .4], [.75, 0, 0, 0, 1024, 0], [.58, 0, 0, 0, 1024, 0]];
+// Graphics levels, best first: pixel ratio cap, grass, reflections and shading, live car reflections, shadow size, share of the grass
+const Q = [[2, 1, 1, 1, 4096, 1], [1.5, 1, 1, 1, 2048, .75], [1.15, 1, 1, 0, 2048, .5], [.9, 1, 0, 0, 2048, .4], [.75, 0, 0, 0, 1024, 0], [.58, 0, 0, 0, 1024, 0]];
 let gfx = store.get('gfx', 'auto'), quality = 0;
 const startLevel = () => gfx === 'fast' ? 3 : gfx === 'best' ? 0 : clamp((store.get('level', 0) | 0) - 1, 0, Q.length - 1); // automatic: try one better than last time
 function setQuality(n) { quality = n; resize(); post.detail = Q[n][2]; if (world) { const s = world.sun.shadow; if (s.mapSize.x !== Q[n][4]) { s.mapSize.set(Q[n][4], Q[n][4]); s.map?.dispose(); s.map = null; } for (const m of world.tufts) m.count = Math.max(1, Math.round(m.instanceMatrix.count * Q[n][5])); world.setDetail?.(quality); } }
@@ -279,7 +279,7 @@ function frame(now) {
   if (real < .3 && document.visibilityState === 'visible') { frames++; slow += real; if (frames >= 50) { const f = slow / frames; if (f > .024 && gfx !== 'best' && quality < Q.length - 1) { setQuality(Math.min(Q.length - 1, quality + (f > .06 ? 3 : f > .04 ? 2 : 1))); if (gfx === 'auto') store.set('level', quality); } frames = slow = 0; } }
   tick(S.phase === 'intro' ? clamp(real, .001, 1.5) : dt); }
 // Light, haze and reflections of the track the car is on
-function scenery(dt) { const h = hero.group.position, y = TR.yawAt(player.loc.s), sl = TR.slopeAt(player.loc.s); world.update(S.t, dt, V.set(h.x + Math.sin(y) * 18, h.y, h.z + Math.cos(y) * 18), camera.position, !!Q[quality][1]); post.rp.scene = world.scene; post.sun = SUN; post.ray = world.map.rays; post.up.set(-Math.sin(y) * sl, 1, -Math.cos(y) * sl).normalize(); mir.step(world.scene, h, [hero.group, smoke.mesh, fx.points, ...world.tufts], Q[quality][3]); }
+function scenery(dt) { const h = hero.group.position, y = TR.yawAt(player.loc.s), sl = TR.slopeAt(player.loc.s); world.update(S.t, dt, V.set(h.x + Math.sin(y) * 18, h.y, h.z + Math.cos(y) * 18), camera.position, !!Q[quality][1]); post.rp.scene = world.scene; post.sun = SUN; post.ray = world.map.rays; post.up.set(-Math.sin(y) * sl, 1, -Math.cos(y) * sl).normalize(); mir.step(world.scene, h, Q[quality][3]); }
 function tick(dt) {
   if (S.phase === 'intro') { const where = opening.step(dt); if (where) { post.rp.camera = camera; post.u.time.value = S.t % 10; if (where === 'world') { player.loc.s = TR.locate(hero.group.position.x, hero.group.position.z).s; scenery(dt); } else { post.rp.scene = studio; post.sun = null; post.up.set(0, 1, 0); mir.reset(); } render(); return; } }
   const inWorld = !['menu', 'calibrate', 'wait'].includes(S.phase); if (S.mp) S.mp.net.tick(dt); let cmd = null;
