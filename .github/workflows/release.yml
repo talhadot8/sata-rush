@@ -1,0 +1,110 @@
+# Every merge into main that touches the Windows game becomes a release.
+# Pull requests run the same tests and build, without releasing.
+name: Windows release
+
+on:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/release.yml']
+  pull_request:
+    paths: ['windows/**', '.github/workflows/release.yml']
+
+# One release at a time, so two merges never pick the same number.
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+
+      # The version in package.json, or the last release plus one when that is already out.
+      - name: Pick the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wanted=$(node -p "require('./package.json').version")
+          tags=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          last=$(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<< "$tags" | sed 's/^v//' | sort -V | tail -1 || true)
+          next=${last:+${last%.*}.$((${last##*.} + 1))}
+          version=$(printf '%s\n' "$wanted" "$next" | sort -V | tail -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Last release: ${last:-none}. This build: $version"
+
+      - run: npm ci
+      - run: npm test
+      - name: Build
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          npm run build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      # The window's title comes from the page, so this fails when the app or the game page does not load.
+      - name: Start the built game
+        run: |
+          "./dist/SaTa Rush/SaTa Rush.exe" --remote-debugging-port=9222 &
+          for _ in $(seq 30); do
+            sleep 2
+            pages=$(curl -s http://127.0.0.1:9222/json || true)
+            if grep -q "SaTa Rush $VERSION" <<< "$pages"; then
+              echo "The game opened"
+              taskkill //F //IM "SaTa Rush.exe" > /dev/null
+              exit 0
+            fi
+          done
+          echo "The game did not open: $pages"
+          exit 1
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Zip
+        run: 7z a "../SaTa-Rush-$VERSION-windows.zip" "SaTa Rush"
+        working-directory: windows/dist
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-zip
+          path: windows/SaTa-Rush-*-windows.zip
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-zip
+      - name: Publish
+        run: |
+          gh release create "v$VERSION" SaTa-Rush-*-windows.zip \
+            --target "$GITHUB_SHA" --title "SaTa Rush $VERSION" --generate-notes \
+            --notes "Windows 10 or 11, 64-bit. Extract the whole ZIP to a new folder and open SaTa Rush.exe. For LAN races, every PC needs this version."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}

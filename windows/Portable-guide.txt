@@ -1,7 +1,14 @@
-SaTa Rush 3.9  |  Windows portable edition
+SaTa Rush 4.0.0  |  Windows portable edition
 
 Extract the entire ZIP to a new folder. Open SaTa Rush.exe and keep the
 resources folder alongside it. Your original installation can stay in place.
+
+Changes in 4.0
+
+The car is simulated with four tyres, springs, an engine and seven gears. It
+has much more grip, stronger brakes you can steer with, and drifts you hold
+with the accelerator. The game runs faster and the sun no longer hides the
+road. LAN races need 4.0 on every PC.
 
 Changes in 3.9
 
@@ -65,7 +72,7 @@ to pointing up, tilted the same way, to hold the slide and keep driving. A fist 
 hand to coast. Camera processing runs on this device.
 
 LAN multiplayer
-Use version 3.9 on every PC. Connect all devices to the same local network.
+Use the same version on every PC. Connect all devices to the same local network.
 On the host PC, choose Multiplayer, select a player limit from 1 to 6
 (including the host), and press Host a LAN race. The host can start with
 fewer players than the limit. One driver can practise without opponents.

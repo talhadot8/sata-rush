@@ -20,7 +20,7 @@ Open the entire folder in VS Code or open `android` in Android Studio.
 | Edition | Game files | Platform code |
 | --- | --- | --- |
 | Android 3.9.2 | `android/app/src/main/assets/` | `android/app/src/main/java/com/satarush/racing/` |
-| Windows 3.9.0 | `windows/resources/app/game/` | `windows/resources/app/` |
+| Windows 4.0.0 | `windows/resources/app/game/` | `windows/resources/app/` |
 
 The Android welcome screen says **Saad's Game**. Edit the welcome section of the Android `index.html` to change that text. The app label is in `android/app/src/main/AndroidManifest.xml`. Windows retains its own original welcome screen. The games have independent copies of their scripts and assets. Change both copies if you want a shared feature, keeping their different import paths and control layouts.
 
@@ -42,6 +42,12 @@ node portable.cjs "C:\Games\SaTa Rush 3.9"
 ```
 
 Use a clean, trusted copy of the extracted game as the runtime. The script copies it into the output directory and installs the edited app files. Move your previous output aside before rebuilding. See `Portable-guide.txt` for controls and LAN setup.
+
+### Releases
+
+Merging a change to `windows/` into `main` publishes a GitHub release with the Windows ZIP (`.github/workflows/release.yml`). It runs the tests, builds the app and opens it once first. Pull requests run the same checks without releasing.
+
+The release takes the version in `windows/package.json`. If that one is already out, it takes the last release plus one: 4.0.0, 4.0.1, 4.0.2. For a bigger step, raise the version in your pull request with `npm version 4.1.0 --no-git-tag-version`, run inside `windows`.
 
 ## Android build
 
