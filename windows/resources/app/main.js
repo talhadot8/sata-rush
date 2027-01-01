@@ -3,8 +3,10 @@ const path = require('path'), net = require('./server.js');
 const root = path.join(__dirname, 'game');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows'); // a LAN race goes on behind another window
+app.commandLine.appendSwitch('force_high_performance_gpu'); // laptops with two graphics cards start games on the slow one
 if (!process.env.TALHA_TEST) app.commandLine.appendSwitch('no-proxy-server'); // LAN races go straight to the other computer
-app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns'); // lets two games on one network reach each other in an online room
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns,CalculateNativeWinOcclusion'); // lets two games on one network reach each other in an online room
 if (!process.env.TALHA_TEST) app.setPath('userData', path.join(app.getPath('appData'), "Talha's Game")); // the game's first name: keeps the player's records after the rename
 let origin, win;
 const ours = e => { try { return new URL(e.senderFrame.url).origin === origin; } catch { return false; } };
