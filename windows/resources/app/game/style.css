@@ -70,10 +70,7 @@ html:not([data-mp]) .mponly,[data-mp] .solo{display:none}#foes .mate{fill:#ffd23
 .streak{position:absolute;top:calc(50% + clamp(34px,8.6vw,128px));left:0;width:100%;height:4px;background:linear-gradient(90deg,transparent,#35b6ff 30%,#fff 50%,#35b6ff 70%,transparent);transform:scaleX(0)}[data-title] .streak{animation:streak 2.3s cubic-bezier(.1,.9,.2,1) .3s both}@keyframes streak{to{transform:scaleX(.8)}}
 .welcome p{animation:rise .8s cubic-bezier(.2,.8,.2,1) both}.welcome h1{animation-delay:.18s}
 #gfx button{padding:4px 12px}
-#brake-status{position:absolute;top:22%;left:50%;transform:translateX(-50%) skew(-9deg);display:flex;gap:6px;pointer-events:none}
-#brake-status strong{font:700 clamp(14px,2.3vh,22px) "Saira Condensed",sans-serif;letter-spacing:.12em;padding:4px 14px;box-shadow:0 2px 10px #0005}
-#handbrake{background:#bd2435;color:white}#slide{background:#ffb140;color:#111}
-#brake-status [hidden]{display:none}output{color:#69caff;font-weight:700}
+output{color:#69caff;font-weight:700}
 .menu{gap:10px;overflow-y:auto;padding-block:18px;width:min(600px,100%)}.menu h1{font-size:clamp(42px,7vh,68px)}#maps{grid-template-columns:repeat(4,1fr)}#maps img{height:clamp(30px,5.8vh,64px)}#maps span{font-size:14px;padding:3px 0}.opts{gap:8px 18px;padding-top:9px}.keys{font-size:13px}.menu .go{gap:6px}.menu .go button{padding:7px 10px;min-height:40px;font-size:18px}#maps [data-map=quay] img{filter:hue-rotate(60deg)}#maps [data-map=dunes] img{filter:sepia(.65) saturate(2)}#maps [data-map=ridge] img{filter:hue-rotate(-38deg)}
 #maps button{position:relative}#maps img:first-child{opacity:.58}#maps img.route{position:absolute;inset:0;object-fit:contain;filter:none}
 #garage{display:flex;gap:5px}#garage button{font-size:15px;line-height:1.05;padding:6px;flex:auto;min-height:35px}#garage [aria-checked=true]{background:#0875ca;border-color:#73caff}
@@ -97,5 +94,4 @@ html:not([data-mp]) .mponly,[data-mp] .solo{display:none}#foes .mate{fill:#ffd23
 @media(min-width:701px) and (max-height:820px){.menu{width:min(574px,100%);padding-inline:30px}.menu h1{font-size:44px}#maps img{height:35px}.menu .keys{font-size:12px}.menu .go button{min-height:36px}}
 
 .menu h1 small{font-size:.43em;vertical-align:middle;color:#7aceff;letter-spacing:.02em}
-#brake-status{white-space:nowrap}
 .opts output,.pause output{white-space:nowrap;font-variant-numeric:tabular-nums}

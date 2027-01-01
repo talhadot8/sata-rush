@@ -149,13 +149,15 @@ export class Player {
     if(along<2)return Infinity;
 
     const way=Math.sign(wheel.along);
-    const target=(along*(1-(wheel.front?V.brakes.slip:V.brakes.rearSlip))-.2)/R;
+    const rearSlip=V.brakes.rearSlip*(1-this.stability()*blend(Math.abs(this.beta),V.assist.brakeAngle,V.assist.brakeRelease));
+    const target=(along*(1-(wheel.front?V.brakes.slip:rearSlip))-.2)/R;
     return Math.max(0,(wheel.omega*way-target)*WHEEL_INERTIA*60-wheel.forceX*way*R);
   }
   move(h,cos,sin,speed){
     const slope=TR.slopeAt(this.loc.s),air=V.drag*speed;
-    const ax=(this.push-air*this.u)/M-G*slope*cos;
-    const ay=(this.side-air*this.v)/M+G*slope*sin;
+    const brake=this.bodyBrake(speed);
+    const ax=(this.push-air*this.u)/M-G*slope*cos-brake*this.u;
+    const ay=(this.side-air*this.v)/M+G*slope*sin-brake*this.v;
 
     // Turning the nose does not change the speed: rotate the velocity into the new body frame.
     const r=this.r+(this.turn/IZ+this.assist(h,ax,ay,speed))*h;
@@ -167,15 +169,24 @@ export class Player {
     this.ax+=(ax-this.ax)*(1-Math.exp(-h*14));
     this.ay+=(ay-this.ay)*(1-Math.exp(-h*18));
   }
-  // Two gentle yaw torques, both proportional to the error: one when the nose turns
-  // faster than the car travels, one when a slide gets close to a spin.
+  // The part of the foot brake that works against the travel itself, per m/s of speed.
+  // It leaves the tyres free to steer and fades out with the last bit of speed.
+  bodyBrake(speed){
+    const surface=this.wheels.reduce((sum,wheel)=>sum+wheel.surface,0)/4;
+    return V.brakes.body*this.stability()*surface*(TR.map.grip||1)/Math.max(2,speed);
+  }
+  // 1 while the driver brakes with the foot brake alone.
+  stability(){return this.brake*(1-this.handbrake)}
+  // Yaw torques proportional to the error: one when the nose turns faster than the car
+  // travels, one when a slide gets close to a spin, and both stronger on the foot brake.
   assist(h,ax,ay,speed){
     const A=V.assist,fast=blend(this.u,4,10);
     const travelTurn=(ay*this.u-ax*this.v)/Math.max(1,speed*speed);
     this.travelTurn+=(travelTurn-this.travelTurn)*(1-Math.exp(-h*10));
-    const beyond=Math.max(0,Math.abs(this.beta)-A.spinAngle)*Math.sign(this.beta);
-    const calm=A.damping+(A.dampingFast-A.damping)*blend(this.u,22,61);
-    return fast*(calm*(this.travelTurn-this.r)+A.spinHelp*beyond);
+    const beyond=angle=>Math.max(0,Math.abs(this.beta)-angle)*Math.sign(this.beta);
+    const stability=this.stability();
+    const calm=A.damping+(A.dampingFast-A.damping)*blend(this.u,22,61)+A.brakeDamping*stability;
+    return fast*(calm*(this.travelTurn-this.r)+A.spinHelp*beyond(A.spinAngle)+A.brakeHelp*stability*beyond(A.brakeAngle));
   }
   body(h,cos,sin,push,side,speed){
     this.suspension.step(h,this.loc.s,this.loc.lat,cos,sin,push,side,speed,speed>1?verticalBend(this.loc.s):0);

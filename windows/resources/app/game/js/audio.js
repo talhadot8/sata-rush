@@ -42,12 +42,12 @@ export class Sound {
     set(this.eng, .09 + revs * .06 + pull * .2);
     if (active && load < -.05 && revs > .45 && Math.random() < .16) this.burst({ type: 'bandpass', frequency: 420, volume: .1 + Math.random() * .16, length: .05 });
   }
-  // A sliding tyre howls, a locked one screeches higher. Kerbs drum at the speed of their ridges.
+  // A sliding tyre howls, a locked one screeches higher and one that brakes hard does so softly. Kerbs drum at the speed of their ridges.
   tyres(car, set, now) {
-    const { slip = 0, lockup = 0, kerb = 0, off = false } = car, speed = Math.abs(car.u);
+    const { slip = 0, lockup = 0, kerb = 0, off = false, brake = 0 } = car, speed = Math.abs(car.u);
     this.slide.b.frequency.setTargetAtTime(880 + 320 * slip + speed * 2, now, .08);
     set(this.slide.g, Math.max(0, slip - lockup) * .3);
-    set(this.lock.g, lockup * .3);
+    set(this.lock.g, Math.max(lockup, .35 * brake * Math.min(1, speed / 15)) * .3);
     set(this.rough.g, off ? Math.min(.9, speed / 25) : .05);
     this.ridges.frequency.setTargetAtTime(Math.max(8, speed / 1.1), now, .03);
     set(this.kerb, kerb * Math.min(.4, speed / 60));

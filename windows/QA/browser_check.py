@@ -4,7 +4,7 @@ import os
 def reset(p,s=60,speed=100):
  p.evaluate("""([s,speed])=>{game.player.reset(s,0,speed/3.6);Object.assign(game.player,{gas:1,prog:s});game.S.camYaw=null;game.S.clock=0;}""",[s,speed])
 def tick(p,dt=1/24):
- return p.evaluate("""dt=>{game.S.t+=dt;game.tick(dt);const a=game.player;return [Math.hypot(a.u,a.v)*3.6,a.hit,a.smoke,a.handbrake,a.u,a.v,a.steer,a.loc.lat,document.querySelector('#handbrake').innerText]}""",dt)
+ return p.evaluate("""dt=>{game.S.t+=dt;game.tick(dt);const a=game.player;return [Math.hypot(a.u,a.v)*3.6,a.hit,a.smoke,a.handbrake,a.u,a.v,a.steer,a.loc.lat]}""",dt)
 
 import subprocess
 server=subprocess.Popen(['node','-e',"""const n=require('./server.js');const s=n.serve(require('path').resolve('game')); n.listen(s,0,'127.0.0.1').then(v=>console.log(v))"""],cwd='resources/app',stdout=subprocess.PIPE)
@@ -77,10 +77,13 @@ try:
    k.up(brake)
    for i in range(10):state=tick(p,.05)
    print(brake,'slide',state,p.evaluate("game.trails.count"))
-   assert p.evaluate("game.player.drifting&&!document.querySelector('#slide').hidden&&game.trails.count>0") and state[2]>.3
-   # The front wheels countersteer while the car slides to the right.
-   assert p.evaluate("game.hero.wheelAngle(1)")>0
-   if brake=='Space':p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
+   # The handbrake starts a slide, the foot brake does not.
+   assert p.evaluate("game.player.drifting")==(brake=='Space')
+   if brake=='Space':
+    assert p.evaluate("game.trails.count>0") and state[2]>.3
+    # The front wheels countersteer while the car slides to the right.
+    assert p.evaluate("game.hero.wheelAngle(1)")>0
+    p.evaluate('renderReal()');p.screenshot(path='QA/drift39.jpg')
    k.up('ArrowRight');k.up('ArrowUp')
   k.press('r');reset(p,55,40)
   for a in ['a','ArrowLeft','d','ArrowRight']:

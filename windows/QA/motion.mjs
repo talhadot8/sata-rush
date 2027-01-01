@@ -34,7 +34,7 @@ for(const [kmh,least,most] of [[60,.3,12],[150,.5,16],[280,1,25]]){
 {
  const r=rig(100),front=r.p.frontRotation
  r.run(1);near(r.p.frontRotation-front,r.distance/C.wheelRadius,1)
- r.down(' ');r.run(.3);const rear=r.p.rearRotation,rolling=r.p.frontRotation;r.run(.3)
+ r.down('a');r.run(.3);r.down(' ');r.run(.3);const rear=r.p.rearRotation,rolling=r.p.frontRotation;r.run(.3)
  near(r.p.rearRotation,rear,.01);assert(r.p.frontRotation>rolling+10)
  // Halfway between two ticks the picture shows the middle of both.
  const seen=r.p.view(.5);near(seen.heave,(r.p.prev.heave+r.p.heave)/2,1e-9);near(seen.rideRL,(r.p.prev.rideRL+r.p.rideRL)/2,1e-9)
@@ -42,7 +42,7 @@ for(const [kmh,least,most] of [[60,.3,12],[150,.5,16],[280,1,25]]){
 // Rubber marks and smoke come from the tyre that slides.
 {
  const marks=(kmh,keys,seconds)=>{const r=rig(kmh),t=new TireTrails();let smoke=0;r.down(...keys);r.run(seconds,p=>{t.step(p);smoke=Math.max(smoke,p.smoke)});return {count:t.count,smoke,t}}
- assert(marks(0,['w'],1).count>2,'a launch leaves marks');assert(marks(100,[' '],1).count>20&&marks(100,[' '],1).smoke>.6)
+ assert(marks(0,['w'],1).count>2,'a launch leaves marks');assert(marks(100,['a',' '],1).count>20&&marks(100,['a',' '],1).smoke>.6)
  const calm=marks(100,['w'],1);assert(calm.count===0&&calm.smoke<.05)
  const long=marks(140,['w','a',' '],8).t;assert(long.count<=long.vertices.length/18&&long.vertices.every(Number.isFinite))
 }

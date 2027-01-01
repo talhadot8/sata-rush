@@ -112,7 +112,7 @@ export class Drivetrain {
   }
   // Light traction control: lets the wheels slip past their best grip, not run away.
   tractionLimit(ratio,road,slide){
-    const sideways=Math.max(0,slide-.12)*(1-blend(road,TC.slideSlow,TC.slideNone));
+    const sideways=Math.max(0,slide-TC.slideFrom)*(1-blend(road,TC.slideSlow,TC.slideNone));
     const slip=TC.slip+(TC.slipFast-TC.slip)*blend(road,TC.slow,TC.fast)+TC.slide*sideways;
     const target=(Math.abs(road)*(1+slip)+(ratio>0?TC.launch:TC.reverse))/R;
     return this.torqueTowards(target,1,ratio);

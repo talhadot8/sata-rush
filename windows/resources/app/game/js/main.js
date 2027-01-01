@@ -352,7 +352,7 @@ function chase(dt,p) {
     LK.lerp(V.set(middle.x+Math.sin(yaw)*3,middle.y+.65,middle.z+Math.cos(yaw)*3),k);
     camera.lookAt(LK);
   }
-  const f = (onBumper ? 66 : 55) + sp * .24 + (innerWidth < innerHeight ? 18 : 0); fov += (f - fov) * (1-Math.exp(-dt*3)); if (Math.abs(camera.fov - fov) > .02) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const f = (onBumper ? 66 : 55) + sp * .24 + (innerWidth < innerHeight ? 18 : 0) - p.brake * 4; fov += (f - fov) * (1-Math.exp(-dt*3)); if (Math.abs(camera.fov - fov) > .02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 const ride=[0,0,0,0];
 function poseAll(dt, cmd,p) {
@@ -367,13 +367,6 @@ function poseAll(dt, cmd,p) {
   });
   S.field.forEach((r, i) => { const q = TR.at(r.s, r.lat); foes[i].pose({ ...q, yaw: r.yaw, pitch: { slope: -Math.atan(TR.slopeAt(r.s)), body: clamp(-r.ax * .0026, -.03, .04) }, roll: clamp((r.ay || 0) * .0036, -.05, .05), steer: r.steer || 0, dSpin: r.u * dt / .384, brake: r.brake }); });
   smoke.step(p,dt,TR.slopeAt(p.loc.s)*Math.cos(he));
-  if (cmd.handbrake||p.brake>.1) {
-    const stopped = Math.hypot(p.u,p.v)<.03;
-    txt('handbrake',stopped ? (keys.has(' ') && (keys.has('arrowup') || keys.has('w')) ? 'STOPPED · RELEASE SPACE' : 'STOPPED') :
-        cmd.handbrake ? 'HANDBRAKE' : 'BRAKING');
-  }
-  $('handbrake').hidden=!((cmd.handbrake||p.brake>.1) && S.phase==='race');
-  $('slide').hidden=!(S.phase==='race' && !p.off && p.drifting);
   if (p.off && Math.abs(p.u) > 7 && Math.random() < .55) for (const s of [1, -1]) { const [x, z] = local(s * .95, -1.4); fx.add(x, p.y + .15, z, (Math.random() - .5), .6 + Math.random() * .6, (Math.random() - .5), .8, .35, p.off ? dust : col, p.off ? .26 : .2 * p.slip, false); }
 }
 let last = 0;

@@ -74,22 +74,24 @@ export const VEHICLE=Object.freeze({
   differential:Object.freeze({preload:90,lock:.45}), // Nm, share of the drive torque
   // Light traction control. More slip lets the throttle push the tail out.
   traction:Object.freeze({
-    slip:.1, slipFast:.03,        // wheelspin it allows below slow and above fast
+    slip:.03, slipFast:.02,       // wheelspin it allows below slow and above fast
     slow:20, fast:33,             // m/s
-    slide:.35,                    // extra wheelspin per radian of slide, so the throttle can hold it
+    slideFrom:.15,                // rad. Below it the throttle keeps its grip, above it holds the slide
+    slide:.7,                     // extra wheelspin per radian of slide, so the throttle can hold it
     slideSlow:32, slideNone:50,   // m/s. Full below the first, gone above the second
-    launch:1.5, reverse:.3,       // m/s of wheelspin it always allows
+    launch:1.1, reverse:.3,        // m/s of wheelspin it always allows
     overrun:.1                    // slip the engine may cause when you lift. Higher: looser tail on a lift
   }),
 
   // ---- Brakes
   brakes:Object.freeze({
-    front:2360, rear:1080,        // Nm per wheel, full pedal
+    front:1500, rear:700,         // Nm per wheel, full pedal. More takes grip away from the steering
+    body:12,                      // m/s2 straight on the body, so it costs no grip. The main setting for brake strength
     hand:4200,                    // Nm per rear wheel
     slip:.1, rearSlip:.08,        // ABS target slip. A lower one at the rear keeps the car straight
     speed:11, handSpeed:14        // pedal travel per second
   }),
-  reverseDelay:.18,               // s stopped before S selects reverse
+  reverseDelay:.45,               // s stopped before S selects reverse
 
   // ---- Air
   drag:.63,                       // N per (m/s)2
@@ -116,6 +118,10 @@ export const VEHICLE=Object.freeze({
   assist:Object.freeze({
     damping:1.6, dampingFast:3.6, // 1/s below 80 and above 220 km/h, calms the nose when it turns faster than the car travels
     spinAngle:.6, spinHelp:9,     // rad, 1/s2 per rad beyond it
-    easeFrom:.22, easeTo:.76      // rad, steering deeper into a slide fades out between these
+    easeFrom:.22, easeTo:.76,     // rad, steering deeper into a slide fades out between these
+    // Stability control: the foot brake ends a slide. The handbrake switches it off.
+    brakeAngle:.08, brakeHelp:24, // rad, 1/s2 per rad beyond it. More help straightens the car sooner
+    brakeDamping:5,               // 1/s on top of damping, stops it swinging to the other side
+    brakeRelease:.3               // rad of slide where the rear brakes have let go, so the rear tyres hold the road
   })
 });
