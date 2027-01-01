@@ -27,7 +27,7 @@ export function control(m, sens = 1) {
 }
 export class Hand {
   constructor(base) { this.base = base; this.state = 'off'; this.sens = 1; this.seen = 0; this.lost = 9; this.fps = 0; this.load = 0; }
-  prepare() { // start fetching the tracker early
+  prepare() { // 24 MB, so only once the player picks hand control
     if (this.ready) return this.ready;
     return this.ready = new Promise((ok, no) => { let w; try { w = this.w = new Worker(new URL('hand-worker.js', this.base)); } catch (e) { return no(e); }
       w.onerror = e => { this.ready = null; no(new Error(e.message || 'worker')); };

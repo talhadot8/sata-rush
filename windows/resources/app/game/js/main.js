@@ -60,7 +60,6 @@ async function boot() {
   opening = intro({ hero, foes, studio, getWorld: () => world, camera, post, sound, root, inStudio: studioView, onEnd: welcome });
   camera.position.set(player.x, player.y + 2, player.z - 8); world.scene.add(hero.group); scenery(0); post.rp.camera = camera; post.comp.render(); bar(95); await next(); studioView(); post.rp.scene = studio; post.sun = null; post.comp.render(); bar(100); await next();
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) welcome(); else { S.phase = 'intro'; opening.start(); } last = performance.now(); renderer.setAnimationLoop(frame);
-  setTimeout(() => hand.prepare().catch(() => {}), 1200);
 }
 const next = () => new Promise(r => setTimeout(r, 20));
 // Build a circuit, throwing the previous one away
