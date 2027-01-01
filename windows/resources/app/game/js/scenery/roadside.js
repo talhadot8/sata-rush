@@ -71,13 +71,13 @@ function kerbPiece(from, to, profile, colors) {
     }
   }
 
-  const geometry = new T.BufferGeometry(), count = position.length / 3;
+  const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   painted(geometry, 0xffffff, .55);
   geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3));
-  return count ? geometry : null;
+  return geometry;
 }
 
 const KERB = [[6.95, .01], [7.25, .05], [8.2, .07], [8.3, -.02]];
