@@ -1,4 +1,4 @@
-// Everything you tune about the car. SI units unless a comment says otherwise. Angles are radians.
+// Everything you tune about a car, shared by all of them. cars.js lists the cars and what one of them changes. SI units unless a comment says otherwise. Angles are radians.
 export const VEHICLE=Object.freeze({
   hz:120,                         // race ticks per second, the same on every machine in a LAN race
   substeps:4,                     // tyre and wheel steps in one tick

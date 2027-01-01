@@ -12,9 +12,9 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 // A flat pad without walls, so a manoeuvre can take all the room it needs.
 export const pad={...MAPS[2],line:null,poly:[[-9000,0,100],[9000,0,100],[9000,-500,100],[-9000,-500,100]],start:2000,height:()=>10}
 
-export function rig(kmh=0,{map=pad,s=0,lat=0,level=LEVEL,radius=C.radius}={}){
+export function rig(kmh=0,{map=pad,s=0,lat=0,level=LEVEL,radius=C.radius,setup=C}={}){
  if(T.map!==map)T.setMap(map)
- const p=new Player(),d=new DriverInput(),clock=new RaceClock()
+ const p=new Player(setup),d=new DriverInput(),clock=new RaceClock()
  p.reset(s,lat,kmh/3.6)
  p.prog=s
  if(map===pad)p.walls=function(){this.loc.lat=lat}

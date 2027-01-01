@@ -1,6 +1,6 @@
 # SaTa Rush handling notes
 
-How the car drives, how the model works and what to change when you tune it. All four cars share one setup. Every value you would tune is in `resources/app/game/js/setup.js`.
+How the car drives, how the model works and what to change when you tune it. All cars share one setup, in `resources/app/game/js/setup.js`, and today they all drive the same. A car can change any of its values for itself, see [A car with its own values](#a-car-with-its-own-values).
 
 ## Driving
 
@@ -72,6 +72,23 @@ Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 | Harder launch | `traction.launch` changes the wheelspin, `tyre.driveGrip` the grip |
 | Faster or slower rivals | `skill` in `physics.js`, cornering speed `g` in `setMap` in `track.js` |
 
+### A car with its own values
+
+The cars are listed in `resources/app/game/js/cars.js`. Give a car a `drive` with only what differs from `setup.js`, under the same names:
+
+```js
+formula:{name:'F2 single-seater',paint:0x8491a8,drive:{
+  mass:800,downforce:2.4,
+  tyre:{frontGrip:1.9,rearGrip:2.05},
+  gearbox:{speeds:[90,130,170,215,260,300,335]}
+}},
+```
+
+- Other cars do not notice. A misspelt name stops with an error that names it.
+- Top speed comes from the power, `drag` and the last gear in `gearbox.speeds`. Acceleration comes from `engine.torque`, `mass` and the other gears.
+- When you change `mass`, change `inertia`, `pitchInertia`, `rollInertia` and the springs by about the same share.
+- `hz`, `substeps` and `rivals` belong to the game, `radius` to the slider on the pause screen. The computer's cars always drive on the shared values.
+
 Track grip: Glacier Ring 0.84, Harbour Lights 0.94, Frostwood 0.87, others 1. Off the road it is multiplied by 0.6.
 
 ## Chase camera
@@ -84,6 +101,7 @@ From the `windows` folder, with Node 24 or newer, `npm test` runs all of these:
 
 - `QA/handling.mjs`: the figures above, wheel loads, slides from each cause, recovery, standing still, display rates.
 - `QA/corners.mjs`: grip against slide through eight corners.
+- `QA/cars.mjs`: every value of a car counts for that car and no other, and the shared setup drives as recorded. After a change in `setup.js`, run it with `record` and paste the new numbers.
 - `QA/laps.mjs`: a keyboard driver on all maps alone and against the rivals, then random keys.
 - `QA/layouts.mjs`: every circuit has smooth and varied corners, gentle slopes and room between its parts.
 - `QA/motion.mjs`: body movement, marks, barrier contact and camera.

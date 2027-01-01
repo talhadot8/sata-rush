@@ -5,7 +5,8 @@ import { wheelAngle } from './physics.js';
 import { addLight } from './post.js';
 import { bakeCar } from './carmesh.js';
 import { carPaint, carShadow, TABLE, MAX_CARS, ROWS } from './carpaint.js';
-import { carParts, REFERENCE_PAINT } from './garage.js';
+import { carParts } from './garage.js';
+import { CARS, carSetup, DEFAULT_CAR } from './cars.js';
 import { PAINTS } from './car.js';
 const FAR = 900, CLOSE = 25; // metres: beyond FAR a car is under two pixels; within CLOSE its shadow may be in view when it is not
 const TURN = Math.PI * 2, FLAT = [0, 0, 0, 0];
@@ -13,7 +14,7 @@ const TURN = Math.PI * 2, FLAT = [0, 0, 0, 0];
 class Car {
   constructor(fleet, halo) {
     this.ride = FLAT;
-    Object.assign(this, { fleet, halo, model: 'concept', spin: 0, rearSpin: 0, steer: 0, brake: 0, lit: 1, glowing: true });
+    Object.assign(this, { fleet, halo, model: DEFAULT_CAR, spin: 0, rearSpin: 0, steer: 0, brake: 0, lit: 1, glowing: true });
     this.paint = new T.Color();
     this.accent = new T.Color();
     this.group = new T.Group();
@@ -23,8 +24,8 @@ class Car {
 
   setPaint(paint, accent) {
     this.accent.set(accent);
-    // Graphite is the default swatch. Two models keep their reference finish with it.
-    this.paint.set(paint === PAINTS.graphite[1] ? REFERENCE_PAINT[this.model] ?? paint : paint);
+    // Graphite is the default swatch. Some cars have a finish of their own with it.
+    this.paint.set(paint === PAINTS.graphite[1] ? CARS[this.model].paint ?? paint : paint);
     this.chosen = [paint, accent];
   }
 
@@ -47,7 +48,7 @@ class Car {
   }
 
   // The inner front wheel turns further. side: 1 left, -1 right
-  wheelAngle(side) { return wheelAngle(this.steer, side); }
+  wheelAngle(side) { return wheelAngle(this.steer, side, carSetup(this.model)); }
 
   pose({ x, y, z, yaw, pitch = 0, roll = 0, steer = 0, dSpin = 0, rearRate = 1, angles, ride = FLAT, brake = 0, bob = 0 }) {
     this.group.position.set(x, y, z);

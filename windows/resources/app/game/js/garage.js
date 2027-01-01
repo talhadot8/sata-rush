@@ -2,11 +2,6 @@ import {bodywork} from './bodywork.js';
 import {conceptParts} from './car.js';
 import {CORNERS} from './carmesh.js';
 import * as T from 'three';
-export const specs = {
- concept:['Concept GT',1,1], veloce:['Bugatti-inspired V16',1,1],
- formula:['F2 single-seater',1,1], rally:['Rally RS',1,1]
-};
-export const REFERENCE_PAINT={formula:0x8491a8,veloce:0x222938};
 
 // Every part of a model paired with the joint it turns with, see carmesh.js
 export function carParts(id,source){

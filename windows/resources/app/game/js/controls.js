@@ -1,4 +1,3 @@
-import { VEHICLE } from './physics.js';
 // Physical keys are kept separate. Releasing W must not release a held Up arrow.
 const bindings = {KeyA:'a',KeyD:'d',KeyW:'w',KeyS:'s',Space:' ',ArrowUp:'arrowup',
   ArrowDown:'arrowdown',ArrowLeft:'arrowleft',ArrowRight:'arrowright',
@@ -61,7 +60,7 @@ export class DriverInput {
     // Delay reverse engagement until the service brake has fully stopped the car.
     const stopped=down&&!up&&p.u<=0&&Math.abs(p.v)<.3;
     this.reverseTime=stopped?this.reverseTime+dt:0;
-    c.reverse=down&&!up&&(p.u<-.01||this.reverseTime>=VEHICLE.reverseDelay);
+    c.reverse=down&&!up&&(p.u<-.01||this.reverseTime>=p.setup.reverseDelay);
     if(c.reverse)c.brake=0;
     return c;
   }

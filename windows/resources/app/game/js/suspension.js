@@ -1,12 +1,13 @@
 // The body on its springs: it can rise, pitch and roll. Wheel loads come from here.
 // pitch is positive nose down, roll is positive left side up.
-import { VEHICLE } from './setup.js';
 import { surfaceHeight } from './road.js';
-const V=VEHICLE, S=V.suspension, BASE=V.frontArm+V.rearArm;
-const REST_FRONT=V.mass*V.gravity*V.rearArm/BASE/2, REST_REAR=V.mass*V.gravity*V.frontArm/BASE/2;
 
 export class Suspension {
-  constructor(wheels){
+  constructor(setup,wheels){
+    this.setup=setup;
+    this.base=setup.frontArm+setup.rearArm;
+    this.restFront=setup.mass*setup.gravity*setup.rearArm/this.base/2;
+    this.restRear=setup.mass*setup.gravity*setup.frontArm/this.base/2;
     this.wheels=wheels;
     this.springs=new Float64Array(4);
     this.reset();
@@ -15,7 +16,7 @@ export class Suspension {
     this.heave=this.pitch=this.roll=0;
     this.heaveRate=this.pitchRate=this.rollRate=0;
     this.thump=0;
-    for(const wheel of this.wheels)wheel.load=wheel.front?REST_FRONT:REST_REAR;
+    for(const wheel of this.wheels)wheel.load=wheel.front?this.restFront:this.restRear;
   }
   // Put the wheels on the ground where the car stands, without a drop.
   settle(s,lat,cos,sin){
@@ -25,12 +26,12 @@ export class Suspension {
     }
     const [fl,fr,rl,rr]=this.wheels;
     this.heave=(fl.height+fr.height+rl.height+rr.height)/4;
-    this.roll=(fl.height-fr.height+rl.height-rr.height)/(2*V.trackWidth);
-    this.pitch=(rl.height+rr.height-fl.height-fr.height)/(2*BASE);
+    this.roll=(fl.height-fr.height+rl.height-rr.height)/(2*this.setup.trackWidth);
+    this.pitch=(rl.height+rr.height-fl.height-fr.height)/(2*this.base);
   }
   // cos and sin: the nose against the road. push and side: tyre forces on the car.
   step(h,s,lat,cos,sin,push,side,speed,bend){
-    const wheels=this.wheels;
+    const wheels=this.wheels,V=this.setup,S=V.suspension,base=this.base;
 
     // 1. Follow the ground and compress the springs.
     for(let i=0;i<4;i++){
@@ -49,11 +50,11 @@ export class Suspension {
     this.springs[2]+=rearBar;this.springs[3]-=rearBar;
 
     // 3. Part of the load moves through the suspension arms at once.
-    const along=S.antiDive*push*V.cgHeight/BASE/2;
+    const along=S.antiDive*push*V.cgHeight/base/2;
     let lift=0,pitchTurn=-push*V.cgHeight,rollTurn=side*V.cgHeight;
     for(let i=0;i<4;i++){
       const wheel=wheels[i];
-      const axleShare=(wheel.front?V.rearArm:V.frontArm)/BASE;
+      const axleShare=(wheel.front?V.rearArm:V.frontArm)/base;
       const across=side*axleShare*S.rollCentre/V.trackWidth;
       const arms=(wheel.front?-along:along)-Math.sign(wheel.left)*across;
       wheel.load=Math.max(0,this.springs[i]+arms);
@@ -78,8 +79,9 @@ export class Suspension {
     this.heaveRate+=hardness*.25;
   }
   spring(wheel){
+    const S=this.setup.suspension;
     const rate=wheel.heightRate-this.heaveRate-this.rollRate*wheel.left+this.pitchRate*wheel.forward;
-    const rest=wheel.front?REST_FRONT:REST_REAR;
+    const rest=wheel.front?this.restFront:this.restRear;
     const stiffness=wheel.front?S.frontSpring:S.rearSpring;
     const beyond=Math.max(0,wheel.travel-S.travel);
     const damper=rate*(rate>0?S.bump:S.rebound);

@@ -7,21 +7,25 @@ import { Suspension } from './suspension.js';
 import { Drivetrain } from './drivetrain.js';
 import { offRoad, onKerb, verticalBend } from './road.js';
 import { blend, follow, turnHands, steeringRange, frontWheelTarget, wheelAngle } from './steering.js';
-const V=VEHICLE, {mass:M,gravity:G,inertia:IZ,wheelRadius:R,wheelInertia:WHEEL_INERTIA}=V;
 const PARKED=.05, CREEP=.7;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // What the renderer interpolates between two ticks.
 const POSE=['x','y','z','yaw','frontRotation','rearRotation','heave','pitch','roll','rideFL','rideFR','rideRL','rideRR'];
 
 export class Player {
-  constructor(){
+  constructor(setup=VEHICLE){
     this.prog=0;
     this.loc={};
-    const half=V.trackWidth/2;
-    this.wheels=[new Wheel(V.frontArm,half),new Wheel(V.frontArm,-half),new Wheel(-V.rearArm,half),new Wheel(-V.rearArm,-half)];
-    this.suspension=new Suspension(this.wheels);
-    this.drivetrain=new Drivetrain(this.wheels[2],this.wheels[3]);
     this.push=this.side=0;
+    this.use(setup);
+  }
+  // Change to another car. Call reset before it drives.
+  use(setup){
+    const {frontArm,rearArm}=setup,half=setup.trackWidth/2;
+    this.setup=setup;
+    this.wheels=[new Wheel(setup,frontArm,half),new Wheel(setup,frontArm,-half),new Wheel(setup,-rearArm,half),new Wheel(setup,-rearArm,-half)];
+    this.suspension=new Suspension(setup,this.wheels);
+    this.drivetrain=new Drivetrain(setup,this.wheels[2],this.wheels[3]);
   }
   reset(s,lat,speed=0){
     Object.assign(this,TR.at(s,lat),{yaw:TR.yawAt(s),u:speed,v:0,r:0,beta:0,travelTurn:0,sliding:0,bite:0,dive:0,wheel:0,hands:{at:0,rate:0},steer:0,
@@ -69,7 +73,7 @@ export class Player {
 
     // 2. Every tyre answers to its own slip and load.
     this.feelSlide(h);
-    this.rollTyres(h,cos,sin,mapGrip*speedGrip(speed));
+    this.rollTyres(h,cos,sin,mapGrip*speedGrip(speed,this.setup.tyre));
 
     // 3. Engine and brakes turn the wheels.
     this.turnWheels(h,c);
@@ -81,6 +85,7 @@ export class Player {
     this.effects(h);
   }
   pedals(h,c){
+    const V=this.setup;
     const opposing=(c.reverse&&this.u>0)||(c.gas>0&&this.u<-.05);
     const braking=opposing||c.brake>0;
     const pedal=braking?0:c.reverse?1:c.gas||0;
@@ -96,12 +101,13 @@ export class Player {
     return pedal;
   }
   steerWheels(h,c,grip){
+    const V=this.setup;
     const forward=Math.abs(this.u);
     this.beta=Math.atan2(this.v,Math.max(forward,1));
-    turnHands(this.hands,h,c,forward,Math.min(1,Math.abs(this.ay)/(V.steering.corner*speedGrip(forward)*grip)));
+    turnHands(this.hands,h,c,forward,Math.min(1,Math.abs(this.ay)/(V.steering.corner*speedGrip(forward,V.tyre)*grip)),V.steering);
     this.wheel=this.hands.at;
-    const range=steeringRange(forward,c.radius,grip);
-    this.steer=follow(this.steer,frontWheelTarget(this.wheel,range,this.beta,this.u),V.steering.rate,h);
+    const range=steeringRange(forward,c.radius,grip,V);
+    this.steer=follow(this.steer,frontWheelTarget(this.wheel,range,this.beta,this.u,V.steering),V.steering.rate,h);
   }
   parked(pedal){
     return !pedal&&Math.hypot(this.u,this.v)<PARKED&&Math.abs(this.r)<PARKED;
@@ -117,18 +123,19 @@ export class Player {
   // How loose the rear tyres are in a slide. 1: the throttle keeps them spinning. Below 0: the driver has
   // lifted and they bite, which pulls the tail back in line. With the handbrake on they do neither.
   feelSlide(h){
-    const S=V.slide,angle=blend(Math.abs(this.beta),S.from,S.full)*blend(this.u,4,9);
+    const S=this.setup.slide,angle=blend(Math.abs(this.beta),S.from,S.full)*blend(this.u,4,9);
     const loose=angle*this.gas*(1-this.stability());
     this.sliding=follow(this.sliding,loose,loose>this.sliding?S.build:this.gas>.5?S.recover:S.recoverLifted,h);
     this.bite=angle*Math.max(0,1-this.gas*2)*(1-this.handbrake);
   }
   rollTyres(h,cos,sin,grip){
+    const V=this.setup;
     const L=this.loc;
     let push=0,side=0,turn=0;
     for(const wheel of this.wheels){
       const s=L.s+wheel.forward*cos-wheel.left*sin,lat=L.lat-wheel.left*cos-wheel.forward*sin;
       wheel.surface=offRoad(s,lat)?V.tyre.shoulder:1;
-      const angle=wheel.front?wheelAngle(this.steer,Math.sign(wheel.left)):0;
+      const angle=wheel.front?wheelAngle(this.steer,Math.sign(wheel.left),V):0;
       const co=wheel.front?Math.cos(angle):1,si=wheel.front?Math.sin(angle):0;
       const x=this.u-this.r*wheel.left,y=this.v+this.r*wheel.forward;
       wheel.roll(h,x*co+y*si,y*co-x*si,grip*wheel.surface*(wheel.front?1:1-V.slide.rearLoss*this.sliding+V.slide.rearBite*this.bite));
@@ -141,30 +148,33 @@ export class Player {
     this.push=push;this.side=side;this.turn=turn;
   }
   turnWheels(h,c){
+    const {brakes:B,tyre,wheelRadius:R,wheelInertia:WHEEL_INERTIA}=this.setup;
     for(const wheel of this.wheels)wheel.omega-=wheel.forceX*R/WHEEL_INERTIA*h;
     this.drivetrain.step(h,this.gas,this.brake,this.u,Math.abs(this.beta),this.handbrake);
 
-    const B=V.brakes,pedal=Math.max(this.brake,this.hold);
+    const pedal=Math.max(this.brake,this.hold);
     for(const wheel of this.wheels){
       const service=Math.min(pedal*(wheel.front?B.front:B.rear),this.antilock(wheel));
       const hand=wheel.front?0:this.handbrake*B.hand;
-      const rolling=wheel.load*R*(wheel.surface<1?V.tyre.shoulderRolling:V.tyre.rolling);
+      const rolling=wheel.load*R*(wheel.surface<1?tyre.shoulderRolling:tyre.rolling);
       const most=(service+hand+rolling)*h/WHEEL_INERTIA;
       wheel.omega-=clamp(wheel.omega,-most,most);
     }
   }
   // The most brake torque that keeps the wheel near its best slip.
   antilock(wheel){
+    const V=this.setup,R=wheel.radius;
     const along=Math.abs(wheel.along);
     if(along<2)return Infinity;
 
     const way=Math.sign(wheel.along);
     const rearSlip=V.brakes.rearSlip*(1-this.stability()*blend(Math.abs(this.beta),V.assist.brakeAngle,V.assist.brakeRelease));
     const target=(along*(1-(wheel.front?V.brakes.slip:rearSlip))-.2)/R;
-    return Math.max(0,(wheel.omega*way-target)*WHEEL_INERTIA*60-wheel.forceX*way*R);
+    return Math.max(0,(wheel.omega*way-target)*V.wheelInertia*60-wheel.forceX*way*R);
   }
   move(h,cos,sin,speed){
-    const slope=TR.slopeAt(this.loc.s),air=V.drag*speed;
+    const {mass:M,gravity:G,inertia:IZ,drag}=this.setup;
+    const slope=TR.slopeAt(this.loc.s),air=drag*speed;
     const along=this.slideDrive(speed)-this.bodyBrake(speed);
     const ax=(this.push-air*this.u)/M-G*slope*cos+along*this.u;
     const ay=(this.side-air*this.v)/M+G*slope*sin+along*this.v;
@@ -181,32 +191,32 @@ export class Player {
   }
   // Sliding tyres slow the car down. The throttle gives most of that back, never more, per m/s of speed.
   slideDrive(speed){
-    const loss=-(this.push*this.u+this.side*this.v)/M;
-    return V.slide.keep*this.sliding*this.gas*(1-this.handbrake)*Math.max(0,loss)/Math.max(25,speed*speed);
+    const loss=-(this.push*this.u+this.side*this.v)/this.setup.mass;
+    return this.setup.slide.keep*this.sliding*this.gas*(1-this.handbrake)*Math.max(0,loss)/Math.max(25,speed*speed);
   }
   // The part of the foot brake that works against the travel itself, per m/s of speed.
   // It leaves the tyres free to steer and fades out with the last bit of speed.
   bodyBrake(speed){
     const surface=this.wheels.reduce((sum,wheel)=>sum+wheel.surface,0)/4;
-    return V.brakes.body*this.stability()*surface*(TR.map.grip||1)/Math.max(2,speed);
+    return this.setup.brakes.body*this.stability()*surface*(TR.map.grip||1)/Math.max(2,speed);
   }
   // 1 while the driver brakes with the foot brake alone.
   stability(){return this.brake*(1-this.handbrake)}
   // Calms the nose when it turns faster than the car travels. Only the foot brake also pulls a slide straight:
   // without it, catching the car is up to the driver.
   assist(h,ax,ay,speed){
-    const A=V.assist,fast=blend(this.u,4,10);
+    const {assist:A,slide}=this.setup,fast=blend(this.u,4,10);
     const travelTurn=(ay*this.u-ax*this.v)/Math.max(1,speed*speed);
     this.travelTurn+=(travelTurn-this.travelTurn)*(1-Math.exp(-h*10));
     const beyond=Math.max(0,Math.abs(this.beta)-A.brakeAngle)*Math.sign(this.beta);
     const stability=this.stability();
-    const steady=A.damping+(A.dampingFast-A.damping)*blend(this.u,22,61)+A.slideDamping*blend(Math.abs(this.beta),V.slide.from,V.slide.full);
+    const steady=A.damping+(A.dampingFast-A.damping)*blend(this.u,22,61)+A.slideDamping*blend(Math.abs(this.beta),slide.from,slide.full);
     const calm=steady*(1-this.handbrake)+A.brakeDamping*stability;
     return fast*(calm*(this.travelTurn-this.r)+A.brakeHelp*stability*beyond);
   }
   body(h,cos,sin,push,side,speed){
     this.suspension.step(h,this.loc.s,this.loc.lat,cos,sin,push,side,speed,speed>1?verticalBend(this.loc.s):0);
-    this.dive+=(V.brakes.dive*this.stability()*blend(speed,1,8)-this.dive)*(1-Math.exp(-h*9));
+    this.dive+=(this.setup.brakes.dive*this.stability()*blend(speed,1,8)-this.dive)*(1-Math.exp(-h*9));
     this.showBody();
   }
   showBody(){
@@ -220,7 +230,7 @@ export class Player {
     const L=this.loc;
     for(const wheel of this.wheels){
       const scrubbing=wheel.surface===1?blend(wheel.use,1.15,3)*blend(wheel.scrub,1.5,7):0;
-      const locked=Math.abs(wheel.omega*R)<Math.abs(wheel.along)*.5;
+      const locked=Math.abs(wheel.omega*wheel.radius)<Math.abs(wheel.along)*.5;
       sliding=Math.max(sliding,scrubbing);
       if(locked)locking=Math.max(locking,scrubbing);
       if(!wheel.front)smoke=Math.max(smoke,blend(wheel.use,1.6,3.5)*blend(wheel.scrub,1.5,8)*wheel.surface);
@@ -230,7 +240,7 @@ export class Player {
     this.slip=sliding;
     this.lockup=locking;
     this.kerb=kerb;
-    this.wheelSpin=clamp((left.omega+right.omega)/2*R/Math.max(1,Math.abs(this.u))*Math.sign(this.u||1),0,4);
+    this.wheelSpin=clamp((left.omega+right.omega)/2*left.radius/Math.max(1,Math.abs(this.u))*Math.sign(this.u||1),0,4);
     this.drifting=this.u>5&&Math.abs(this.beta)>.16&&Math.max(left.use,right.use)>1.2&&this.hit<.05;
     this.smoke+=((this.off?0:smoke)-this.smoke)*(1-Math.exp(-h*12));
     this.thump=Math.max(this.thump*Math.exp(-h*9),this.suspension.thump);
@@ -274,8 +284,8 @@ export class Player {
       // Absorb normal velocity at the barrier without snapping yaw to the track.
       // An oblique strike at the leading corner also imparts angular impulse.
       const angle=TR.wrapA(this.yaw-TR.yawAt(L.s));
-      const arm=clamp(Math.sin(angle)*Math.cos(angle)*3,-1,1);
-      this.r=this.r*.4-arm*Math.min(1.25,vn*M*V.frontArm/IZ);
+      const {setup}=this,arm=clamp(Math.sin(angle)*Math.cos(angle)*3,-1,1);
+      this.r=this.r*.4-arm*Math.min(1.25,vn*setup.mass*setup.frontArm/setup.inertia);
       this.setWorldVel(vx,vz);
     }
   }
