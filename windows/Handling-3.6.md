@@ -1,6 +1,6 @@
 # SaTa Rush handling notes
 
-How the car drives, how the model works and what to change when you tune it. All four cars share one setup. The code is in `resources/app/game/js`: `physics.js` (car), `states.js` (grip and drift) and `controls.js` (keys).
+How the car drives, how the model works and what to change when you tune it. All four cars share one setup. The code is in `resources/app/game/js`: `physics.js` (car), `states.js` (grip and drift), `controls.js` (keys) and `chase.js` (camera).
 
 ## Driving
 
@@ -47,6 +47,10 @@ Nothing sets the car's heading or scales its speed. All turning comes from tyre 
 
 Physics runs at 120 Hz with two substeps, whatever the display does. Keep the same settings on all LAN machines.
 
+## Chase camera
+
+`chase.js` decides where the camera looks and how far back it sits. It follows the direction of travel, so a slide shows the side of the car. It drops back up to 1.1 m under power and closes in up to 1.5 m under braking. It glances slightly into the corner with the steering and never turns because of the track ahead. The path is the same at 30, 60 and 144 fps. The bumper view turns with the car.
+
 ## Tuning
 
 Edit `VEHICLE` at the top of `physics.js`, then restart the game. Angles are radians, speeds m/s, forces newtons.
@@ -73,4 +77,4 @@ From the `windows` folder, with Node 24 or newer:
     node --import ./QA/load.mjs QA/motion.mjs
     node QA/lan.mjs
 
-`handling.mjs` covers brakes, steering, slides in both directions, display rates from 15 to 240 fps, and two keyboard drivers that lap every map against the rivals. `QA/browser_check.py` is optional and needs Python Playwright. Webcam recognition and real LAN devices still need testing by hand.
+`handling.mjs` covers brakes, steering, slides in both directions, display rates from 15 to 240 fps, and two keyboard drivers that lap every map against the rivals. `motion.mjs` covers the camera, body movement and wall contact. `QA/browser_check.py` is optional and needs Python Playwright. Webcam recognition and real LAN devices still need testing by hand.

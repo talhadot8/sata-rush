@@ -2,6 +2,7 @@ import {tireSmoke,skidMesh} from './smoke.js';
 const smoke=tireSmoke(),trails=new TireTrails(),skids=skidMesh(trails);
 const clock=new RaceClock();
 import {EDGE_BLUR, bodyMotion} from './motion.js';
+import {ChaseView} from './chase.js';
 import {specs} from "./garage.js";
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -237,7 +238,7 @@ const playing = () => S.phase === 'race' || S.phase === 'count';
 const remotes=()=>S.mp?.drivers||[];
 const total=()=>1+S.field.length+remotes().length;
 function grid(){
-  smoke.reset();trails.reset();skids.update();clock.reset();releaseControls();roll=pit=look=shake=0;
+  smoke.reset();trails.reset();skids.update();clock.reset();releaseControls();roll=pit=shake=0;
   const mp=S.mp,ids=mp?.race.ids;
   const spot=i=>[-9,(i-(ids.length-1)/2)*Math.min(3.6,11.7/Math.max(1,ids.length-1))];
   const slot=i=>[-9-i*8.5,i%2?3:-3];
@@ -271,7 +272,7 @@ function begin() { grid(); Object.assign(S, { phase: 'count', count: 3.6, clock:
 function toMenu() { leaveNet(); studioView(); hand.stop(); show('menu'); }
 function studioView() { S.phase = 'menu'; hero.beam.intensity = 0; studio.add(hero.group); hero.spin = 0; hero.pose({ x: 0, y: 0, z: 0, yaw: 0, steer: .32 }); }
 function pause(force) { releaseControls();clock.reset(); if (S.mp && playing()) { const open = root.dataset.screen === 'pause'; show(open ? 'race' : 'pause'); if (!open) $('resume').focus(); return; } if (playing()) { S.was = S.phase; S.phase = 'pause'; show('pause'); $('resume').focus(); } else if (S.phase === 'pause' && !force) { S.phase = S.was; show('race'); } }
-function rescue() { smoke.reset();trails.prev=null;clock.reset();S.camYaw=null;look=roll=pit=shake=0;driver.taps.clear();driver.reverseTime=0; const s = player.loc.s; const p = player.prog; player.reset(s, clamp(player.loc.lat, -3, 3)); player.prog = p; }
+function rescue() { smoke.reset();trails.prev=null;clock.reset();S.camYaw=null;roll=pit=shake=0;driver.taps.clear();driver.reverseTime=0; const s = player.loc.s; const p = player.prog; player.reset(s, clamp(player.loc.lat, -3, 3)); player.prog = p; }
 function mute() { sound.mute(sound.on); $('mute').textContent = sound.on ? 'Sound on' : 'Sound off'; }
 let toastT; const toast = (t, ms = 1800) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms); };
 
@@ -320,13 +321,27 @@ const local = (x, z) => { const s = Math.sin(player.yaw), c = Math.cos(player.ya
 function sparks() { const sd = -(player.hitSide || 1), [x, z] = local(sd * 1.1, .8), [vx, vz] = player.worldVel(); for (let i = 0; i < 9; i++) fx.add(x, player.y + .5, z, vx * .6 + (Math.random() - .5) * 6, 1 + Math.random() * 3, vz * .6 + (Math.random() - .5) * 6, .35 + Math.random() * .3, .05, [7, 3.6, 1.2], 1, true); }
 
 // ---- Camera and drawing
-const V = new T.Vector3(), LK = new T.Vector3(); let fov = 60, look = 0;
+const V = new T.Vector3(), LK = new T.Vector3(), view = new ChaseView(); let fov = 60;
+// Distance, height, look height, look ahead, and how much the distance follows the pedals
+const SEATS = [[5.5, 1.72, .92, 7, 1], [4.3, 1.35, .95, 9, .5], [-.55, 1.02, .9, 16, 0]];
 function chase(dt,p) {
-  const sp = Math.hypot(p.u,p.v); S.camYaw ??= p.yaw; S.camYaw += TR.wrapA(p.yaw + clamp(p.v / Math.max(sp, 8), -.3, .3) - S.camYaw) * (1-Math.exp(-dt*7.1)); look += ((TR.curvAt(p.loc.s + 18 + sp * .5) * 9) - look) * (1-Math.exp(-dt*2.2));
-  const [d, h, ly, lz] = [[5.7 + sp * .008, 1.72, .92, 7], [4.3, 1.35, .95, 9], [-.55, 1.02, .9, 16]][S.view], y = S.view === 2 ? p.yaw : S.camYaw, sn = Math.sin(y), cs = Math.cos(y), a = y + clamp(look, -.22, .22), sl = TR.slopeAt(p.loc.s);
-  shake *= Math.exp(-6 * dt); const j = shake * .12 + (p.off ? Math.min(sp, 30) * .0009 : sp * .00011), r = () => (Math.random() - .5) * j;
-  camera.position.set(p.x - sn * d + r(), p.y + h - d * sl * .8 + r(), p.z - cs * d + r()); LK.set(p.x + Math.sin(a) * lz, p.y + ly + lz * sl, p.z + Math.cos(a) * lz);
-  camera.up.set(Math.cos(y) * p.ay * -.0012, 1, Math.sin(y) * p.ay * .0012); camera.lookAt(LK);
+  const sp = Math.hypot(p.u,p.v), onBumper = S.view === 2;
+  // 1. Follow the direction of travel. The bumper view turns with the car.
+  if (S.camYaw == null) view.reset(p);
+  view.step(dt,p);
+  S.camYaw = view.yaw.value;
+  const y = onBumper ? p.yaw : S.camYaw, a = y + view.look.value, sn = Math.sin(y), cs = Math.cos(y);
+
+  // 2. Sit further back at speed and under power, closer under braking.
+  const [distance, h, ly, lz, give] = SEATS[S.view], d = distance + give * (sp * .01 + view.pull.value), sl = TR.slopeAt(p.loc.s);
+
+  // 3. Impacts, rough ground and speed shake the camera along smooth waves.
+  shake *= Math.exp(-6 * dt);
+  const j = shake * .06 + (p.off ? Math.min(sp, 30) * .00045 : sp * .00005), wave = (f, o) => j * (Math.sin(S.t * f + o) + .6 * Math.sin(S.t * f * 1.7 + o * 2));
+
+  camera.position.set(p.x - sn * d + wave(43, 0), p.y + h + give * view.pull.value * .12 - d * sl * .8 + wave(51, 1), p.z - cs * d + wave(47, 2));
+  LK.set(p.x + Math.sin(a) * lz, p.y + ly + lz * sl, p.z + Math.cos(a) * lz);
+  camera.up.set(cs * p.ay * -.0012, 1, sn * p.ay * .0012); camera.lookAt(LK);
   if(S.mp && S.phase==='count' && S.mp.race.ids.length>1 && S.count>.1){
     const t=clamp((S.count-.1)/1.55,0,1), k=t*t*(3-2*t);
     const middle=TR.at(-9,0), yaw=TR.yawAt(-9);
@@ -335,7 +350,7 @@ function chase(dt,p) {
     LK.lerp(V.set(middle.x+Math.sin(yaw)*3,middle.y+.65,middle.z+Math.cos(yaw)*3),k);
     camera.lookAt(LK);
   }
-  const f = (S.view === 2 ? 66 : 55) + sp * .24 + (innerWidth < innerHeight ? 18 : 0); fov += (f - fov) * (1-Math.exp(-dt*3)); if (Math.abs(camera.fov - fov) > .02) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const f = (onBumper ? 66 : 55) + sp * .24 + (innerWidth < innerHeight ? 18 : 0); fov += (f - fov) * (1-Math.exp(-dt*3)); if (Math.abs(camera.fov - fov) > .02) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 let roll = 0, pit = 0;
 function poseAll(dt, cmd,p) {
