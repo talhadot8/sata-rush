@@ -1,80 +1,81 @@
 # SaTa Rush handling notes
 
-How the car drives, how the model works and what to change when you tune it. All four cars share one setup. The code is in `resources/app/game/js`: `physics.js` (car), `states.js` (grip and drift), `controls.js` (keys) and `chase.js` (camera).
+How the car drives, how the model works and what to change when you tune it. All four cars share one setup. Every value you would tune is in `resources/app/game/js/setup.js`.
 
 ## Driving
 
-- W or ↑ accelerates, A/D or ←/→ steer. Steering builds up while you hold the key and builds more slowly at speed.
+- W or ↑ accelerates, A/D or ←/→ steer. Steering builds up while you hold the key. A tap is a nudge, more so at speed.
 - S or ↓ is the strong brake. Hold it after the car has stopped to reverse.
-- Space is the handbrake. It locks the rear wheels. In a straight line it is the weaker brake.
-- To slide, tap S or Space while you hold a steering key. Keep the throttle and the steering key down to hold the slide. Let go of the steering key or steer the other way to straighten up. Lifting the throttle also ends it.
-- Holding S in a corner only brakes. A tap longer than 0.3 s does not start a slide.
-- Both brakes let go when you release the key.
+- Space is the handbrake. It locks the rear wheels.
 - R resets, C changes the camera, P pauses. The pause screen has the sensitivity and turning radius sliders.
+
+**Starting a slide.** Turn in, then do one of these: pull the handbrake for a moment, brake or lift the throttle as you turn, or floor it in first or second gear. Above about 110 km/h only the handbrake and the brakes get the tail out.
+
+**Holding it.** Keep the steering key and the throttle down. More throttle widens the slide, lifting tightens it and brings the grip back. Let go of the steering key and the car straightens within about a second. Steering the other way is quicker.
+
+**When to use it.** In hairpins a slide is faster than gripping. In ordinary 90 degree corners it costs 0.1 to 0.3 s. In fast bends it costs time and speed.
 
 ## Measured
 
-| | S | Space |
-|---|---|---|
-| 100 to 0 km/h | 2.0 s, 28 m | 3.6 s, 49 m |
-| 200 to 0 km/h | 3.7 s, 96 m | 6.7 s, 177 m |
-| 300 to 0 km/h | 5.0 s, 188 m | 9.2 s, 351 m |
-
-| Slide from | Angle held | Speed after 3 s |
-|---|---|---|
-| 60 km/h | 30° | 65 km/h |
-| 120 km/h | 28° | 125 km/h |
-| 200 km/h | 22° | 175 km/h |
-| 260 km/h | 20° | 218 km/h |
-
-0 to 100 km/h takes 2.6 s and top speed is 316 km/h.
+| | |
+|---|---|
+| 0 to 100, 0 to 200 km/h | 2.8 s, 8.0 s |
+| Top speed | 318 km/h |
+| 100 to 0, 200 to 0 km/h with S | 31 m, 114 m |
+| Cornering at 50, 80, 120, 200 km/h | 1.2, 1.3, 1.4, 1.5 g |
+| Body roll at the limit, dive, squat | 2.4 to 2.9°, 1.8°, 1.7° |
+| Nose starts turning after a key press | about 0.09 s |
+| Slide held by the throttle at 60 to 110 km/h | about 30° |
 
 ## How it works
 
-There is one car model for throttle, brakes, handbrake and reverse. Each step:
+The simulation runs 480 times a second, whatever the display does. Each step:
 
-1. The pedals and the steering wheel move towards what the driver asks, at a limited rate.
-2. Load moves between the axles with acceleration. Downforce adds load at speed.
-3. Each axle has one friction budget, shared between braking or driving and cornering. A locked tyre just slides against the travel.
-4. The tyre forces move and turn the car. Below 9 m/s it blends into rolling around the rear axle, so parking turns follow the radius slider.
+1. **Tyres** (`tyre.js`). Each of the four tyres has its own slip, load and force. Force rises with slip to a peak at about 7.5 degrees, then drops a little. Driving, braking and cornering share that one peak. A tyre that slides fast gets hot and loses more.
+2. **Engine and gearbox** (`drivetrain.js`). The engine has a torque curve and revs of its own. A clutch and a seven speed automatic connect it to the rear wheels through a limited-slip differential. Light traction control stops the wheels running away, and lets go more at low speed and in a slide.
+3. **Brakes.** ABS holds each wheel near its best slip. The handbrake has no ABS.
+4. **Body** (`suspension.js`, `road.js`). The body sits on four springs and dampers with anti-roll bars. It rises, dives and rolls, and that decides how much load each tyre carries. Kerbs, the rough shoulder, small bumps and crests all push on it.
+5. **Steering** (`steering.js`). The angle is limited to what the tyres can use at that speed. In a slide the front wheels follow the direction of travel by themselves, as caster does on a real car.
 
-The car is always in one of two states:
+There is no drift mode. A slide is what happens when the rear tyres pass their peak. Two small helpers work on the car: one calms the nose when it turns faster than the car travels, one pushes back when the slide passes 34 degrees.
 
-- **Grip.** The steering key sets the front wheel angle, limited so the tyres are not pushed far past their best angle. Extra damping acts when the nose turns faster than the car travels, which stops snaps without resisting a steady corner.
-- **Drift.** Starts on a brake tap or handbrake pull with enough steering, above 40 km/h. Rear grip drops and builds up more gently. The steering key and throttle set the slide angle, and the front wheels countersteer by themselves to hold it. Ends when the slide and the steering are both nearly gone, below 29 km/h, or on a hard hit.
-
-Nothing sets the car's heading or scales its speed. All turning comes from tyre forces and damping.
-
-Physics runs at 120 Hz with two substeps, whatever the display does. Keep the same settings on all LAN machines.
-
-## Chase camera
-
-`chase.js` decides where the camera looks and how far back it sits. It follows the direction of travel, so a slide shows the side of the car. It drops back up to 1.1 m under power and closes in up to 1.5 m under braking. It glances slightly into the corner with the steering and never turns because of the track ahead. The path is the same at 30, 60 and 144 fps. The bumper view turns with the car.
+Keep the same version on all LAN machines.
 
 ## Tuning
 
-Edit `VEHICLE` at the top of `physics.js`, then restart the game. Angles are radians, speeds m/s, forces newtons.
+Edit `setup.js`, then restart the game. Change one value at a time, by about 5%.
 
-| To change | Values |
+| You want | Change |
 |---|---|
-| Brake strength | `brakeForce`, `brakeSpeedForce` (extra per m/s), `lockedGrip` (handbrake) |
-| How fast the steering builds up | `steerTime` (slow), `steerTimeFast` (fast), `centreTime` |
-| Cornering at speed | `turnAccelFast`, `steerReserveFast`. Lower is calmer |
-| Grip | `lateral`, `rearGrip`, `loadSensitivity` (how much braking shifts grip forward) |
-| Yaw stability | `slideDamping`, `brakeYawDamping` |
-| When a slide starts | `drift.longestTap`, `drift.entrySteer`, `drift.entrySpeed`, `drift.kick` |
-| Slide angle | `drift.slowAngle`, `drift.fastAngle`, `drift.handbrakeAngle` |
-| How fast the tail swings out and back | `drift.swingOut`, `drift.swingBack`, `drift.leanOut` |
-| Speed kept in a slide | `drift.powerFloor` up, `drift.rearGrip` down. `rearGrip` must stay low enough for the front wheels to hold the slide |
+| More slide | `tyre.rearGrip` down (1.52 to 1.49). Or `suspension.rearBar` up |
+| Less slide | `tyre.rearGrip` up |
+| More slide from the throttle | `traction.slip` up, or `traction.slow` and `traction.fast` up to allow it at higher speed |
+| More slide when you lift | `traction.overrun` up, or `cgHeight` up |
+| Wider slides | `assist.easeFrom` and `assist.easeTo` up, `steering.caster` down a little |
+| Faster slides in quick bends | `tyre.hotLoss` down |
+| More grip everywhere | `tyre.frontGrip` and `tyre.rearGrip` up together |
+| More grip only at speed | `downforce` up |
+| Quicker steering | `steering.time` and `steering.timeFast` down |
+| Sharper response to a tap | `steering.soft` and `steering.softFast` down |
+| Calmer at high speed | `assist.dampingFast` up |
+| Heavier | `inertia` up (slower to turn in), `suspension.frontSpring` and `rearSpring` down (more lean and dive) |
+| Stronger brakes | `brakes.front` up. Raise `brakes.rear` too far and the tail steps out |
+| Harder launch | `traction.launch` changes the wheelspin, `tyre.driveGrip` the grip |
+| Faster or slower rivals | `skill` in `physics.js`, cornering speed `g` in `setMap` in `track.js` |
 
-Track grip: Alpine 0.84, Quay 0.94, Frostbite 0.87, others 1. Off the road it is multiplied by 0.53.
+Track grip: Alpine 0.84, Quay 0.94, Frostbite 0.87, others 1. Off the road it is multiplied by 0.6.
+
+## Chase camera
+
+`chase.js` follows the direction of travel, so a slide shows the side of the car. It drops back under power, closes in under braking and leans a little with the body. Kerbs, the shoulder and high speed shake it along smooth waves. The path is the same at 30, 60 and 144 fps.
 
 ## Checks
 
-From the `windows` folder, with Node 24 or newer:
+From the `windows` folder, with Node 24 or newer, `npm test` runs all of these:
 
-    node --import ./QA/load.mjs QA/handling.mjs
-    node --import ./QA/load.mjs QA/motion.mjs
-    node QA/lan.mjs
+- `QA/handling.mjs`: the figures above, wheel loads, slides from each cause, recovery, standing still, display rates.
+- `QA/corners.mjs`: grip against slide through eight corners.
+- `QA/laps.mjs`: a keyboard driver on all 11 maps alone and against the rivals, then random keys.
+- `QA/motion.mjs`: body movement, marks, barrier contact and camera.
 
-`handling.mjs` covers brakes, steering, slides in both directions, display rates from 15 to 240 fps, and two keyboard drivers that lap every map against the rivals. `motion.mjs` covers the camera, body movement and wall contact. `QA/browser_check.py` is optional and needs Python Playwright. Webcam recognition and real LAN devices still need testing by hand.
+The test drivers press keys, see the world 0.2 s late and hold a key for at least 0.09 s. Sound, webcam control and real LAN machines need checking by hand.

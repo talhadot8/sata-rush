@@ -49,7 +49,7 @@ export function tireSmoke(){
     const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw);
     const now={x:p.x-sn*1.32,z:p.z-cs*1.32,y:p.y+.13-slope*1.32,sn,cs};
     const amount=p.off?0:p.smoke;
-    if(amount>.035 && p.u>5){
+    if(amount>.035){
       const rate=26+amount*29;
       carry+=dt*rate;
       for(;carry>=1;carry--){
@@ -95,7 +95,7 @@ export function skidMesh(trails){
   return {mesh,update(){
     if(!trails.dirty)return;
     mesh.visible=trails.count>0;
-    geometry.setDrawRange(0,trails.count*12);
+    geometry.setDrawRange(0,trails.count*6);
     position.needsUpdate=true;
     trails.dirty=false;
   }};

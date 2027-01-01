@@ -1,34 +1,55 @@
-// Run from the extracted folder with Node 24+ and --import ./QA/load.mjs.
+// What the driver sees: body on its springs, wheels, rubber marks, barrier contact and the chase camera.
+// node --import ./QA/load.mjs QA/motion.mjs
 import assert from 'node:assert/strict'
-import {Player,RaceClock,advanceCar} from '../resources/app/game/js/physics.js'
+import {Player,RaceClock,TireTrails,advanceCar,VEHICLE as C} from '../resources/app/game/js/physics.js'
 import {DriverInput} from '../resources/app/game/js/controls.js'
 import {ChaseView} from '../resources/app/game/js/chase.js'
-import {EDGE_BLUR,bodyMotion} from '../resources/app/game/js/motion.js'
+import {EDGE_BLUR} from '../resources/app/game/js/motion.js'
 import * as T from '../resources/app/game/js/track.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
-const near=(a,b)=>assert(Math.abs(a-b)<2e-5,a+' differs from '+b)
+import {rig,pad,deg,HZ} from './driver.mjs'
+const near=(a,b,tol=2e-5)=>assert(Math.abs(a-b)<tol,a+' differs from '+b)
+const between=(x,a,b,what)=>assert(x>=a&&x<=b,`${what}: ${x} is outside ${a} to ${b}`)
 assert(EDGE_BLUR>.115&&EDGE_BLUR<.14)
-T.setMap(MAPS[8])
-const p=new Player()
-p.reset(0,0)
-const amplitude=[]
-for(const kmh of [0,180,199.99,200,201,220,248,300]){
- p.u=kmh/3.6
- const before=JSON.stringify(p)
- let peak=0
- for(let i=0;i<240;i++){
-  const m=bodyMotion(p,i/240)
-  peak=Math.max(peak,Math.abs(m.bob))
-  if(kmh<=200)for(const v of Object.values(m))near(v,0)
-  assert(Math.abs(m.roll)<=.0091&&Math.abs(m.pitch)<=.00281)
- }
- if(kmh>200)assert(peak>.001&&peak<=.0191)
- assert.equal(JSON.stringify(p),before)
- amplitude.push(peak)
+
+// ---- The body moves like a heavy thing on springs: small bumps, no steps
+for(const [kmh,least,most] of [[60,.3,12],[150,.5,16],[280,1,25]]){
+ const r=rig(kmh);r.cruise(1,kmh)
+ const heave=[];r.cruise(3,kmh,p=>heave.push(p.heave*1000))
+ between(Math.max(...heave)-Math.min(...heave),least,most,`body movement at ${kmh} km/h in mm`)
 }
-assert(amplitude[4]<amplitude[5]&&amplitude[5]<amplitude[6])
-near(amplitude[6],amplitude[7])
-console.log('Vibration onset above 200 km/h. Peak travel at 248 km/h (mm)',(1000*amplitude[6]).toFixed(2))
+{
+ const r=rig(130),last={}
+ let steps={heave:0,pitch:0,roll:0}
+ const watch=p=>{for(const k in steps){if(k in last)steps[k]=Math.max(steps[k],Math.abs(p[k]-last[k]));last[k]=p[k]}}
+ r.down('w','a');r.run(1,watch);r.up('a');r.down('d','s');r.run(1,watch);r.up('s');r.down(' ');r.run(1,watch)
+ assert(steps.roll*deg<.5&&steps.pitch*deg<.3&&steps.heave<.006,'the body jumps: '+JSON.stringify(steps))
+ // The nose answers the wheel first, the body leans after it.
+ const turn=rig(100);let yaw=0,roll=0
+ turn.cruise(.3,100);turn.down('a');const from=turn.time
+ turn.cruise(1,100,p=>{if(!yaw&&p.r>.1)yaw=turn.time-from;if(!roll&&p.roll*deg>1.8)roll=turn.time-from})
+ between(yaw,.02,.14,'turn-in');between(roll,yaw+.06,.5,'the body takes a moment to lean')
+}
+// Wheels turn at their own speed: locked by the handbrake, faster than the road at a launch.
+{
+ const r=rig(100),front=r.p.frontRotation
+ r.run(1);near(r.p.frontRotation-front,r.distance/C.wheelRadius,1)
+ r.down(' ');r.run(.3);const rear=r.p.rearRotation,rolling=r.p.frontRotation;r.run(.3)
+ near(r.p.rearRotation,rear,.01);assert(r.p.frontRotation>rolling+10)
+ // Halfway between two ticks the picture shows the middle of both.
+ const seen=r.p.view(.5);near(seen.heave,(r.p.prev.heave+r.p.heave)/2,1e-9);near(seen.rideRL,(r.p.prev.rideRL+r.p.rideRL)/2,1e-9)
+}
+// Rubber marks and smoke come from the tyre that slides.
+{
+ const marks=(kmh,keys,seconds)=>{const r=rig(kmh),t=new TireTrails();let smoke=0;r.down(...keys);r.run(seconds,p=>{t.step(p);smoke=Math.max(smoke,p.smoke)});return {count:t.count,smoke,t}}
+ assert(marks(0,['w'],1).count>2,'a launch leaves marks');assert(marks(100,[' '],1).count>20&&marks(100,[' '],1).smoke>.6)
+ const calm=marks(100,['w'],1);assert(calm.count===0&&calm.smoke<.05)
+ const long=marks(140,['w','a',' '],8).t;assert(long.count<=long.vertices.length/18&&long.vertices.every(Number.isFinite))
+}
+console.log('Body movement, wheels, marks and smoke passed')
+
+// ---- Barrier
+const p=new Player()
 let count=0
 for(const map of MAPS){
  T.setMap(map)
@@ -48,23 +69,19 @@ for(const map of MAPS){
   if(closing<=.35)near(p.wallPulse,0)
   else{
    near(p.wallSide,side)
+   assert(p.suspension.rollRate*side>0,'the body leans towards the barrier')
    p.wallAge=.06
-   const m=bodyMotion(p,0)
-   assert(m.bob>0&&m.bob<.034&&side*m.roll<0)
    p.loc.lat=side*(T.WALL-1.35+.01)
    p.setWorldVel(20*tx+closing*nx,20*tz+closing*nz)
    if(closing<10){p.walls();near(p.wallAge,.06)}
-   p.wallAge=.5; p.setWorldVel(20*tx,20*tz)
-   near(bodyMotion(p,0).bob,0)
   }
-  p.reset(0,0);near(p.wallPulse,0);near(bodyMotion(p,0).bob,0)
   count++
  }
 }
 console.log('Boundary checks on all tracks, both sides',count)
 T.setMap(MAPS[8])
 for(const dir of [-1,1]){
- p.reset(0,0);p.u=193/3.6;p.gas=1;p.prog=0
+ p.reset(0,0,193/3.6);p.gas=1;p.prog=0
  let impact=0
  for(let i=0;i<470;i++){
   const steer=dir*(i<130?0:i<184?1:i<264?0:i<370?-1:0)
@@ -78,13 +95,11 @@ for(const dir of [-1,1]){
 console.log('High speed left and right impact and recovery checks passed')
 
 // ---- Chase camera: follows the travel, moves with the pedals, same at any display rate
-const pad={...MAPS[2],poly:[[-9000,0,100],[9000,0,100],[9000,-500,100],[-9000,-500,100]],start:2000,height:()=>10}
-const deg=180/Math.PI
 // keys: [time, key, pressed]
 function film(map,kmh,seconds,fps,keys=[]){
  T.setMap(map)
  const car=new Player(),driver=new DriverInput(),clock=new RaceClock(),camera=new ChaseView(),shots=[]
- car.reset(0,0);car.u=kmh/3.6;car.prog=0
+ car.reset(0,0,kmh/3.6);car.prog=0
  if(map===pad)car.walls=function(){this.loc.lat=0}
  camera.reset(car)
  let time=0
@@ -128,5 +143,5 @@ for(const fps of [30,60,144]){
  assert(turn*deg<500,'the view jerks: '+turn*deg+' deg/s2')
 }
 // A car rolling straight towards a bend: the road turns, the view does not.
-for(const shot of film(MAPS[1],60,2,60))assert(Math.abs(shot.yaw-shot.nose)<1e-9)
+for(const shot of film(MAPS[1],60,2,60))assert(Math.abs(shot.yaw-shot.nose)*deg<.2)
 console.log('Camera follows the slide, ignores the road ahead and matches at 30, 60 and 144 fps')

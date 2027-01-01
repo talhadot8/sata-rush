@@ -1,0 +1,121 @@
+// Everything you tune about the car. SI units unless a comment says otherwise. Angles are radians.
+export const VEHICLE=Object.freeze({
+  hz:120,                         // race ticks per second, the same on every machine in a LAN race
+  substeps:4,                     // tyre and wheel steps in one tick
+
+  // ---- Weight
+  mass:1500,                      // kg
+  inertia:2350,                   // kg m2, resistance to turning. Higher feels heavier on turn-in
+  pitchInertia:1900,              // kg m2
+  rollInertia:560,                // kg m2
+  cgHeight:.53,                   // m. Higher moves more weight under braking, power and cornering
+  frontArm:1.485,                 // m, centre of gravity to the front axle
+  rearArm:1.315,                  // m, centre of gravity to the rear axle
+  trackWidth:1.952,               // m
+  wheelRadius:.384,               // m
+  wheelInertia:1.7,               // kg m2, one wheel with its tyre and brake disc
+  gravity:9.81,
+
+  // ---- Tyres
+  tyre:Object.freeze({
+    frontGrip:1.42,               // friction at the best slip, normal load
+    rearGrip:1.52,                // lower it for an easier slide
+    driveGrip:1.1,                // extra grip for driving and braking over cornering
+    slideGrip:.98,                // share of the grip left in a full slide
+    hotLoss:.3,                   // grip lost in a fast slide: what makes sliding through a sweeper slow
+    hotScrub:18,                  // m/s of sliding where half of that is gone
+    loadLoss:.1,                  // grip lost when the load on one tyre doubles
+    frontPeak:.135,               // sideways slip with the most grip, tan of 7.7 degrees
+    rearPeak:.13,
+    drivePeak:.115,               // spin or lock-up slip with the most grip
+    relaxation:.32,               // m the tyre rolls before its force has built up
+    rolling:.012,                 // rolling resistance, share of the load
+    shoulder:.6,                  // grip off the road
+    shoulderRolling:.09           // rolling resistance off the road
+  }),
+
+  // ---- Suspension, per wheel
+  suspension:Object.freeze({
+    frontSpring:30000,            // N/m
+    rearSpring:34000,
+    bump:3300,                    // N s/m, wheel moving up
+    rebound:4900,                 // N s/m, wheel moving down
+    frontBar:8500,                // N/m anti-roll bar, acts on the left-right difference
+    rearBar:14000,                // stiffer rear bar: looser tail
+    travel:.07,                   // m before the bump stop
+    bumpStop:160000,              // N/m
+    rollCentre:.05,               // m, share of the sideways load that skips the springs
+    antiDive:.25,                 // share of the braking and drive load that skips the springs
+    envelope:110                  // 1/s, how fast the tyre follows small bumps
+  }),
+
+  // ---- Engine and gearbox
+  engine:Object.freeze({
+    // rpm, Nm. 560 kW at 7800
+    torque:Object.freeze([[0,300],[1500,430],[2500,590],[3500,690],[5000,750],[6200,760],[7000,733],[7800,686],[8600,590],[9000,500]]),
+    idle:950, limiter:8550, inertia:.13,
+    freeRevs:4800,                // rpm above idle at full throttle with the handbrake on
+    efficiency:.83,               // share of the torque that reaches the tyres
+    friction:70, frictionPerRpm:.03, // Nm, engine braking
+    clutchBite:1150,              // rpm
+    launchGrip:.24,               // Nm per rpm above the bite in first. Lower revs the engine more on a launch
+    clutchGrip:1.6,               // the same in the other gears
+    clutchMax:1500                // Nm
+  }),
+  gearbox:Object.freeze({
+    // Road speed at the limiter in each gear, km/h
+    speeds:Object.freeze([82,122,165,211,258,306,350]),
+    reverse:45,
+    shiftTime:.09,                // s without drive
+    upshift:8250, spinning:6100,  // rpm at road speed. The second counts on the limiter in a slide
+    kickdown:5900, braking:6600, cruising:3000, sliding:5000, // rpm the lower gear may reach
+    reverseSpeed:7                // m/s
+  }),
+  differential:Object.freeze({preload:90,lock:.45}), // Nm, share of the drive torque
+  // Light traction control. More slip lets the throttle push the tail out.
+  traction:Object.freeze({
+    slip:.1, slipFast:.03,        // wheelspin it allows below slow and above fast
+    slow:20, fast:33,             // m/s
+    slide:.35,                    // extra wheelspin per radian of slide, so the throttle can hold it
+    slideSlow:32, slideNone:50,   // m/s. Full below the first, gone above the second
+    launch:1.5, reverse:.3,       // m/s of wheelspin it always allows
+    overrun:.1                    // slip the engine may cause when you lift. Higher: looser tail on a lift
+  }),
+
+  // ---- Brakes
+  brakes:Object.freeze({
+    front:2360, rear:1080,        // Nm per wheel, full pedal
+    hand:4200,                    // Nm per rear wheel
+    slip:.1, rearSlip:.08,        // ABS target slip. A lower one at the rear keeps the car straight
+    speed:11, handSpeed:14        // pedal travel per second
+  }),
+  reverseDelay:.18,               // s stopped before S selects reverse
+
+  // ---- Air
+  drag:.63,                       // N per (m/s)2
+  downforce:1.05,                 // N per (m/s)2
+  aeroBalance:.44,                // share on the front axle
+
+  // ---- What the rivals' simpler cars may do: m/s, then m/s2
+  rivals:Object.freeze({topSpeed:88,traction:9.9,braking:11}),
+
+  // ---- Driver
+  throttleRise:5, throttleFall:11, // pedal travel per second
+  radius:3.4, minRadius:3.1, maxRadius:6, // m, parking turn
+  steering:Object.freeze({
+    time:.17, timeFast:.32,       // s from centre to full at 40 and 220 km/h. Lower is quicker
+    centreTime:.16,
+    soft:.4, softFast:.85,        // 0 to 1, how gentle the steering is around the centre at 40 and 220 km/h
+    rate:6.5,                     // rad/s at the road wheels
+    corner:13.5,                  // m/s2 the steering angle is sized for
+    reserve:.11, reserveFast:.1,  // extra angle at low and high speed
+    caster:.9,                    // share of a slide the front wheels follow by themselves
+    casterFrom:.07,               // slide angle where that has half built up
+    lock:.72
+  }),
+  assist:Object.freeze({
+    damping:1.6, dampingFast:3.6, // 1/s below 80 and above 220 km/h, calms the nose when it turns faster than the car travels
+    spinAngle:.6, spinHelp:9,     // rad, 1/s2 per rad beyond it
+    easeFrom:.22, easeTo:.76      // rad, steering deeper into a slide fades out between these
+  })
+});

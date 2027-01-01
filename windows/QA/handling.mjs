@@ -1,320 +1,225 @@
-// Run from the extracted game folder with Node 24 or later.
+// How the car behaves, as ranges. Run from the windows folder with Node 24 or later:
 // node --import ./QA/load.mjs QA/handling.mjs
 import assert from 'node:assert/strict'
-import {performance} from 'node:perf_hooks'
-import {VEHICLE as C,advanceCar,Player,Rival,RaceClock,TireTrails,collide,wheelAngle} from '../resources/app/game/js/physics.js'
-import {DriverInput} from '../resources/app/game/js/controls.js'
+import {VEHICLE as C,Player,Rival,TireTrails,collide,advanceCar} from '../resources/app/game/js/physics.js'
+import {engineTorque} from '../resources/app/game/js/drivetrain.js'
 import {control} from '../resources/app/game/js/hand.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
 import * as T from '../resources/app/game/js/track.js'
-
-// A flat pad without walls, so a manoeuvre can take all the room it needs.
-const pad={...MAPS[2],poly:[[-9000,0,100],[9000,0,100],[9000,-500,100],[-9000,-500,100]],start:2000,height:()=>10}
-const LEVEL=75
-const deg=180/Math.PI
-const near=(a,b,tol=.00001)=>assert(Math.abs(a-b)<tol,a+' differs from '+b)
+import {rig,pad,deg,HZ,LEVEL} from './driver.mjs'
 const between=(x,a,b,what)=>assert(x>=a&&x<=b,`${what}: ${x} is outside ${a} to ${b}`)
-const speed=p=>Math.hypot(p.u,p.v)*3.6
-const slip=p=>Math.atan2(p.v,Math.abs(p.u))*deg
+const near=(a,b,tol,what)=>between(a,b-tol,b+tol,what)
+const g=C.gravity,sides=[['a','d',1],['d','a',-1]]
 
-function rig(kmh=0,map=pad,s=0){
- if(T.map!==map)T.setMap(map)
- const p=new Player(),d=new DriverInput(),marks=new TireTrails(),clock=new RaceClock()
- p.reset(s,0);p.u=kmh/3.6;p.prog=s
- if(map===pad)p.walls=function(){this.loc.lat=this.shoulder?9:0}
- const r={p,d,marks,clock,yaw:p.yaw,radius:C.radius,level:LEVEL,time:0,distance:0,impact:0}
- r.step=h=>{
-  const c=d.sample(h,p,r.level,r.radius),x=p.x,z=p.z
-  advanceCar(p,c,[],[],true,true)
-  marks.step(p)
-  r.time+=h
-  r.distance+=Math.hypot(p.x-x,p.z-z)
-  r.impact=Math.max(r.impact,p.hit)
-  assert([p.x,p.z,p.yaw,p.u,p.v,p.r,p.steer,p.frontRotation,p.rearRotation,p.ax,p.ay].every(Number.isFinite))
-  assert(p.front.use<=1+1e-9&&p.rear.use<=1+1e-9)
-  r.each?.(p)
-  return c
+// ---- Straight line: launch, gears, top speed, brakes
+{
+ const r=rig(),at={},shifts=[]
+ let gear=1,slip=0,squat=0
+ r.down('w')
+ r.run(60,p=>{
+  for(const kmh of [100,200])if(!at[kmh]&&r.kmh()>=kmh)at[kmh]=r.time
+  if(p.drivetrain.gear!==gear){shifts.push(p.drivetrain.gear);gear=p.drivetrain.gear}
+  if(r.time<1)slip=Math.max(slip,p.wheelSpin)
+  if(r.time<2)squat=Math.min(squat,p.pitch*deg)
+ })
+ between(at[100],2.7,3.1,'0 to 100 km/h');between(at[200],7.5,9,'0 to 200 km/h')
+ between(r.kmh(),312,320,'top speed')
+ assert.deepEqual(shifts,[2,3,4,5,6,7])
+ between(slip,1.3,4,'wheelspin at the launch');between(squat,-2,-.8,'squat')
+ near(r.p.v,0,.02,'drifting sideways at top speed')
+ console.log(`0-100 ${at[100].toFixed(2)} s, 0-200 ${at[200].toFixed(2)} s, top speed ${r.kmh().toFixed(0)} km/h, squat ${-squat.toFixed(1)} deg`)
+ const peak=Math.max(...Array.from({length:80},(_,i)=>engineTorque(i*100+500)*(i*100+500)*Math.PI/30))
+ between(peak/1000,550,570,'engine power in kW')
+}
+const stop=(kmh,key)=>{
+ const r=rig(kmh)
+ let dive=0,locked=0
+ r.down(key)
+ r.until(p=>{dive=Math.max(dive,p.pitch*deg);if(r.kmh()>15)locked+=p.wheels[0].omega<1;return p.u===0},12)
+ return {distance:r.distance,time:r.time,dive,locked,r}
+}
+for(const [kmh,least,most] of [[100,29,32],[200,111,125],[300,225,265]]){
+ const foot=stop(kmh,'s'),hand=stop(kmh,' ')
+ between(foot.distance,least,most,`S from ${kmh}`);between(foot.dive,1,3,'dive')
+ assert(foot.locked===0,'ABS must keep the front wheels turning')
+ assert(hand.distance>foot.distance*1.5,'the handbrake is the weaker brake')
+ near(foot.r.p.yaw,foot.r.yaw,.05,'braking in a straight line')
+ console.log(`${kmh}-0: S ${foot.distance.toFixed(0)} m in ${foot.time.toFixed(1)} s, dive ${foot.dive.toFixed(1)} deg, Space ${hand.distance.toFixed(0)} m`)
+}
+{
+ // Downshifts one at a time while braking, and the throttle blips to match.
+ const r=rig(200),gears=[]
+ r.down('s')
+ r.until(p=>{const n=p.drivetrain.gear;if(gears.at(-1)!==n)gears.push(n);assert(p.drivetrain.rpm<C.engine.limiter+200);return p.u===0},8)
+ assert.deepEqual(gears,[...gears].sort((a,b)=>b-a));assert(gears.at(-1)===1)
+ const coast=rig(200);coast.run(1);between(200-coast.kmh(),5,16,'lifting at 200 km/h for a second')
+}
+
+// ---- Loads: they add up, and move the right way
+{
+ const level=rig(0);level.run(2)
+ const sum=p=>p.wheels.reduce((n,w)=>n+w.load,0),front=p=>p.wheels[0].load+p.wheels[1].load,left=p=>p.wheels[0].load+p.wheels[2].load
+ near(sum(level.p),C.mass*g,60,'weight on the wheels');near(front(level.p)/sum(level.p),C.rearArm/(C.frontArm+C.rearArm),.01,'weight on the front axle')
+ const average=(r,seconds,f)=>{let n=0,t=0;r.run(seconds,p=>{n++;t+=f(p)});return t/n}
+ const brake=rig(160);brake.down('s');brake.run(.7)
+ near(average(brake,.3,p=>front(p)-(sum(p)*C.rearArm/(C.frontArm+C.rearArm))),C.mass*12.9*C.cgHeight/(C.frontArm+C.rearArm),700,'load moved forward by braking')
+ for(const [key,,dir] of sides){
+  const turn=rig(90);turn.down(key);turn.cruise(1,90)
+  turn.each=null
+  const moved=average(turn,.05,p=>sum(p)/2-left(p))*dir
+  near(moved,Math.abs(turn.p.side)*C.cgHeight/C.trackWidth,900,'load moved outwards by cornering')
+  assert(turn.p.roll*dir>0,'the body leans outwards')
  }
- r.down=(...keys)=>keys.forEach(k=>d.event(k,true))
- r.up=(...keys)=>keys.forEach(k=>d.event(k,false))
- r.run=(seconds,fps=120)=>{for(let i=0;i<Math.round(fps*seconds);i++)clock.advance(1/fps,r.step)}
- r.until=(done,limit)=>{while(!done(p)){r.run(1/120);assert(r.time<limit,'still waiting after '+limit+' s')}}
- return r
+ const fast=rig(300);fast.down('w');fast.run(1);near(sum(fast.p)-C.mass*g,C.downforce*fast.p.u**2,700,'downforce')
 }
 
-// ---- Engine, parking speed geometry and steering direction
+// ---- Cornering: grip, roll, response
+for(const [kmh,least,most] of [[50,1.15,1.45],[80,1.2,1.45],[120,1.3,1.55],[200,1.4,1.75]])for(const [key,,dir] of sides){
+ const r=rig(kmh)
+ r.cruise(.2,kmh)
+ r.down(key)
+ let n=0,ay=0,roll=0,first=0
+ const from=r.time
+ r.cruise(1.3,kmh,p=>{
+  if(!first&&p.r*dir>.3*12.5/p.u)first=r.time-from
+  if(r.time-from>.6){n++;ay+=p.ay*dir/g;roll+=p.roll*dir*deg}
+ })
+ between(ay/n,least,most,`cornering at ${kmh} km/h in g`);between(roll/n,2,3.5,'body roll');between(first,.03,.14,'time until the nose turns')
+ if(dir>0)console.log(`${kmh} km/h: ${(ay/n).toFixed(2)} g, roll ${(roll/n).toFixed(1)} deg, nose turns after ${(first*1000).toFixed(0)} ms`)
+}
+for(const radius of [C.minRadius,C.radius,C.maxRadius]){
+ const r=rig(9,{radius});r.down('a');r.run(1)
+ near(r.p.u/r.p.r,radius,.15,'parking radius')
+}
+// A tap is a nudge at speed, the sensitivity slider goes from slow to quick.
 {
- const launch=rig()
- launch.p.brake=1;launch.down('w')
- launch.until(p=>speed(p)>=100,4)
- between(launch.time,2.45,2.7,'0 to 100 km/h')
- launch.run(57)
- near(speed(launch.p),316.5,.8);near(launch.p.v,0);near(launch.p.r,0)
- launch.up('w');launch.run(1);assert(speed(launch.p)<310)
- console.log('0 to 100 km/h and top speed passed')
-}
-for(const radius of [3.1,3.4,6]){
- const t=rig(8)
- t.radius=radius;t.down('a');t.run(.6)
- near(t.p.u/t.p.r,radius,.02)
- const left=wheelAngle(t.p.steer,1),right=wheelAngle(t.p.steer,-1)
- assert(left>right&&right>0)
-}
-for(const kmh of [6,45,85,180,280])for(const key of ['a','d']){
- const t=rig(kmh),dir=key==='a'?1:-1
- t.down(key);t.run(.4)
- assert((t.p.yaw-t.yaw+slip(t.p)/deg)*dir>.01)
- assert(!t.p.drifting)
- t.up(key);t.run(.4);near(t.p.steer,0)
-}
-// Steering builds up over time, more slowly at speed, and stays calm when fast.
-{
- const buildUp=kmh=>{const t=rig(kmh);t.down('a');t.until(p=>p.wheel<=-1,1);return t.time}
- const slow=buildUp(40),fast=buildUp(280)
- between(slow,.15,.3,'time to full steering at 40 km/h');between(fast,.3,.5,'time to full steering at 280 km/h')
- const t=rig(280)
- let most=0
- t.each=p=>{most=Math.max(most,Math.abs(p.r*p.u)/C.gravity)}
- t.down('w','a');t.run(1.5)
- assert(most<2.2,'cornering at 280 km/h: '+most+' g')
- const nudge=rig(250)
- nudge.down('w','a');nudge.run(.1);nudge.up('a');nudge.run(1)
- between((nudge.p.yaw-nudge.yaw)*deg,.2,1.2,'heading after a 0.1 s tap at 250 km/h')
- near(nudge.p.r,0,.002);near(slip(nudge.p),0,.1)
-}
-// The sensitivity slider spans slow to quick.
-{
- const turned=level=>{const t=rig(120);t.level=level;t.down('a');t.run(.15);return t.p.yaw-t.yaw}
+ const tap=rig(250);tap.down('w','a');tap.run(.1);tap.up('a');tap.run(1)
+ between((tap.p.yaw-tap.yaw)*deg,.2,1.4,'heading after a 0.1 s tap at 250 km/h');near(tap.p.r,0,.01,'turning on after a tap')
+ const turned=level=>{const r=rig(120,{level});r.down('a');r.run(.2);return r.p.yaw-r.yaw}
  assert(turned(1)<turned(50)&&turned(50)<turned(75)&&turned(75)<turned(100))
 }
-console.log('Turning radius and steering passed')
+console.log('Straight line, loads and cornering passed')
 
-// ---- Brakes
-const stopFrom=(kmh,key)=>{const t=rig(kmh);t.down(key);t.until(p=>speed(p)<.01,12);return t}
-for(const [kmh,least,most] of [[100,2,2.3],[200,3.3,4],[300,4.5,5.05]]){
- const service=stopFrom(kmh,'s'),hand=stopFrom(kmh,' ')
- between(service.time,least,most,'S from '+kmh)
- assert(hand.time>service.time*1.4,'Space must be the weaker brake')
- near(hand.p.yaw,hand.yaw);near(hand.p.v,0)
- console.log(kmh+' km/h to zero: S',service.time.toFixed(2)+' s',service.distance.toFixed(0)+' m, Space',hand.time.toFixed(2)+' s',hand.distance.toFixed(0)+' m')
+// ---- Slides come from the tyres: lift, brake, handbrake or too much throttle
+const turnIn=(kmh,key)=>{const r=rig(kmh);r.down('w',key);r.run(.35);r.up('w');return r}
+const starts={
+ lift:(kmh,key)=>{const r=turnIn(kmh,key);r.run(.3);r.down('w');return r},
+ brake:(kmh,key)=>{const r=turnIn(kmh,key);r.down('s');r.run(.4);r.up('s');r.down('w');return r},
+ handbrake:(kmh,key)=>{const r=turnIn(kmh,key);r.down(' ');r.run(.3);r.up(' ');r.down('w');return r},
+ throttle:(kmh,key)=>{const r=rig(kmh);r.down('w',key);r.run(.4);return r}
 }
-for(const key of ['s',' ']){
- const t=rig(160)
- t.down(key);t.run(.05);t.up(key);t.run(.15)
- near(t.p.brake,0);near(t.p.handbrake,0)
- const released=speed(t.p)
- t.run(1);between(released-speed(t.p),0,12,'coasting after a tap')
- assert(speed(t.p)>130)
+const speeds={lift:[50,70,90],brake:[70,90,120],handbrake:[50,70,90,120,160,200],throttle:[45,60,80]}
+for(const cause in speeds)for(const kmh of speeds[cause]){
+ const ends=sides.map(([key,,dir])=>{
+  const r=starts[cause](kmh,key),marks=new TireTrails()
+  let peak=0,drifting=0
+  r.run(1.6,p=>{peak=Math.max(peak,-dir*r.slip());drifting+=p.drifting/HZ;marks.step(p)})
+  between(peak,11,42,`${cause} at ${kmh} km/h`)
+  assert(drifting>.3&&marks.count>3,`${cause} at ${kmh} km/h must light the lamp and leave marks`)
+  return [peak,r.kmh(),r.slip()*dir,(r.p.yaw-r.yaw)*dir]
+ })
+ // The bumps in the road differ from left to right, so the two sides are close, not equal.
+ near(ends[0][0],ends[1][0],3,`${cause} at ${kmh} km/h, left against right`);near(ends[0][1],ends[1][1],4,'speed left against right')
+ if(kmh===speeds[cause][1])console.log(`slide by ${cause} at ${kmh} km/h: ${ends[0][0].toFixed(0)} deg, still ${ends[0][1].toFixed(0)} km/h`)
 }
+// High gears and plain cornering do not break loose.
+for(const [kmh,keys] of [[150,['w','a']],[200,['w','d']],[120,['a']]]){
+ const r=rig(kmh);r.down(...keys);let most=0
+ r.run(1.5,()=>{most=Math.max(most,Math.abs(r.slip()))});assert(most<12,`${keys} at ${kmh} km/h slides ${most}`)
+}
+
+// ---- The driver controls the angle
+for(const kmh of [60,80,110])for(const [key,other,dir] of sides){
+ const after=(change,seconds)=>{const r=starts.handbrake(kmh,key);r.run(.9);change(r);let over=0,turn=0;r.run(seconds,p=>{over=Math.max(over,dir*r.slip());turn=Math.max(turn,Math.abs(p.r)*deg)});return {angle:-dir*r.slip(),over,turn,r}}
+ const gas=after(()=>{},1),lift=after(r=>r.up('w'),1),free=after(r=>r.up('w',key),1.2),counter=after(r=>{r.up(key);r.down(other)},.5)
+ between(gas.angle,15,40,`slide held by the throttle at ${kmh}`)
+ assert(lift.angle<gas.angle-2,`lifting must lower the angle at ${kmh}: ${lift.angle} against ${gas.angle}`)
+ assert(Math.abs(free.angle)<4&&free.over<3,`letting go must straighten the car at ${kmh}: ${free.angle}, ${free.over}`)
+ assert(Math.abs(counter.angle)<11&&counter.over<11,`countersteer must catch the slide at ${kmh}: ${counter.angle}`)
+ assert(gas.r.kmh()>kmh*.75,'a slide keeps its speed')
+ if(dir>0)console.log(`${kmh} km/h slide: throttle ${gas.angle.toFixed(0)} deg, lift ${lift.angle.toFixed(0)}, keys released ${free.angle.toFixed(0)}, countersteer ${counter.angle.toFixed(0)}`)
+}
+// No spins: whole seconds of clumsy but plausible key use.
+for(const kmh of [60,100,150,220])for(const [key,other] of sides)for(const script of [
+ r=>{r.down('w',key);r.run(1);r.up(key);r.down(other);r.run(.7);r.up(other);r.down(key);r.run(.7);r.up(key)},
+ r=>{r.down(key,'s');r.run(1.2);r.up('s')},
+ r=>{r.down('w',key,' ');r.run(.5);r.up(' ');r.run(1.5);r.up(key);r.down(other);r.run(.6);r.up(other)},
+ r=>{r.down('w',key);r.run(3)}
+]){
+ const r=rig(kmh);let most=0
+ const run=r.run;r.run=s=>run(s,()=>{if(r.kmh()>20)most=Math.max(most,Math.abs(r.slip()))})
+ script(r);r.d.reset();r.run(1.5)
+ assert(most<50,`slid to ${most} deg from ${kmh} km/h`);assert(Math.abs(r.slip())<4,'the car must settle')
+}
+console.log('Slide control and recovery passed')
+
+// ---- Coasting never gains energy. Below 15 km/h the tyres give back what they stored by flexing.
+for(const keys of [[],['a'],['d',' ']]){
+ const r=rig(150),energy=p=>.5*C.mass*(p.u**2+p.v**2)+.5*C.inertia*p.r**2+p.wheels.reduce((e,w)=>e+.85*w.omega**2,0)+.5*C.engine.inertia*p.drivetrain.engine**2
+ let last=energy(r.p)
+ r.down(...keys)
+ r.run(6,p=>{const now=energy(p);assert(now<=last+40||r.kmh()<15,`energy rises by ${now-last} J with ${keys}`);last=now})
+}
+
+// ---- Standing still, on every map's steepest slope
+for(const map of MAPS){
+ T.setMap(map)
+ let s=0
+ for(let i=0;i<T.LEN;i+=10)if(Math.abs(T.slopeAt(i))>Math.abs(T.slopeAt(s)))s=i
+ const r=rig(0,{map,s});r.run(2)
+ const {x,z,yaw,heave,roll}=r.p
+ r.run(4,p=>assert(p.u===0&&p.v===0&&p.r===0))
+ assert(x===r.p.x&&z===r.p.z&&yaw===r.p.yaw,map.id+': creeping');near(r.p.heave,heave,1e-5,'bouncing');near(r.p.roll,roll,1e-5,'rocking')
+}
+
+// ---- Reverse, keys, hand control
 {
- const t=rig(85)
- t.down('w',' ');t.run(.3);const locked=t.p.wheelSpin,before=t.p.u
- t.up(' ');t.run(.3)
- assert(locked<.1&&t.p.u>before)
-}
-// S in a corner: the turn rate changes smoothly and never turns into something else.
-for(const kmh of [80,120,180,240])for(const key of ['a','d']){
- const t=rig(kmh)
- t.down('w',key);t.run(.9)
- const before=Math.abs(t.p.r)
- let last=t.p.r,jump=0,least=1e9,most=0
- t.each=p=>{jump=Math.max(jump,Math.abs(p.r-last));last=p.r;least=Math.min(least,Math.abs(p.r));most=Math.max(most,Math.abs(p.r))}
- t.up('w');t.down('s');t.run(.6)
- assert(jump*deg<1,'turn rate jumps '+jump*deg)
- assert(least/before>.6&&most/before<1.35,`turn rate at ${kmh} goes from ${least/before} to ${most/before} of the start`)
- assert(!t.p.drifting)
-}
-console.log('Brake release and braking in a corner passed')
-
-// ---- Slides
-const flick=(kmh,key,side,tap=.12)=>{
- const t=rig(kmh)
- t.down('w',side);t.run(.35);t.down(key);t.run(tap);t.up(key)
- return t
-}
-for(const kmh of [60,80,120,160,200,260])for(const key of ['s',' ']){
- const ends=[]
- for(const side of ['a','d']){
-  const t=flick(kmh,key,side),start=speed(t.p),dir=side==='a'?1:-1
-  let peak=0,least=90,turned=0
-  t.each=p=>{
-   const angle=-dir*slip(p)
-   peak=Math.max(peak,angle)
-   if(t.time>1.3)least=Math.min(least,angle)
-   turned=Math.max(turned,Math.abs(p.r))
-  }
-  t.run(3)
-  between(peak,15,35,`slide from ${kmh} with "${key}"`)
-  assert(least>15,'the throttle must hold the slide, not '+least)
-  assert(turned*deg<130&&speed(t.p)>start*.8)
-  assert(t.p.drifting&&t.p.smoke>.3&&t.marks.count>10)
-  if(side==='a')console.log(String(kmh).padStart(3),key==='s'?'S tap    ':'Space tap','peak',peak.toFixed(1)+' deg, held',least.toFixed(1)+' deg,',start.toFixed(0),'->',speed(t.p).toFixed(0)+' km/h after 3 s')
-
-  // Let go of the wheel: straight within a second, no swing to the other side.
-  let over=0,jump=0,last=t.p.r
-  t.each=p=>{over=Math.max(over,dir*slip(p));jump=Math.max(jump,Math.abs(p.r-last));last=p.r}
-  t.up(side);t.run(1)
-  assert(Math.abs(slip(t.p))<2&&Math.abs(t.p.r)*deg<6&&over<2,`exit from ${kmh}: ${slip(t.p)}, ${t.p.r*deg}, ${over}`)
-  assert(jump*deg<5.5&&!t.p.drifting,'turn rate jumps '+jump*deg)
-  ends.push([slip(t.p)*dir,t.p.r*dir,t.p.u,(t.p.yaw-t.yaw)*dir])
- }
- ends[0].forEach((x,i)=>near(x,ends[1][i],1e-6))
-}
-for(const side of ['a','d']){
- const other=side==='a'?'d':'a',dir=side==='a'?1:-1
- const counter=flick(120,' ',side)
- counter.run(1);counter.up(side);counter.down(other)
- counter.until(p=>Math.abs(slip(p))<3,2.5);counter.up(other);counter.run(.8)
- assert(Math.abs(slip(counter.p))<2&&Math.abs(counter.p.r)*deg<5)
- const lift=flick(120,' ',side)
- lift.run(1);lift.up('w');lift.run(1);assert(Math.abs(slip(lift.p))<8&&!lift.p.drifting)
- const held=rig(120)
- held.down('w',side,' ');let angle=0
- held.each=p=>{angle=Math.max(angle,Math.abs(slip(p)))}
- held.run(1.5);between(angle,25,40,'handbrake held');assert((held.p.yaw-held.yaw)*dir>0)
- const quick=rig(160)
- quick.down('w',side,' ');quick.run(.05);quick.up(' ');quick.run(1);assert(Math.abs(slip(quick.p))>15)
- const chain=flick(120,' ',side)
- chain.run(1);chain.up(side);chain.down(other);chain.run(.6);chain.down(' ');chain.run(.1);chain.up(' ');chain.run(1)
- between(dir*slip(chain.p),15,35,'linked slide to the other side')
-}
-// No slide without a tap, without steering or at walking pace.
-for(const [kmh,keys,tap] of [[120,['w','a'],''],[120,['w'],' '],[30,['w','a'],' ']]){
- const t=rig(kmh)
- t.down(...keys);t.run(.35);if(tap)t.down(tap);t.run(.1);t.up(tap);t.run(1)
- assert(!t.p.drifting&&t.p.state.loose===0)
-}
-console.log('Slide entry, hold, exit and linking passed')
-
-// ---- Reverse
-{
- const t=rig(30)
- t.down('s');t.until(p=>p.u===0,2);const stopped=t.time
- t.until(p=>p.u<-.05,4);between(t.time-stopped,.15,.4,'reverse delay')
- t.down('arrowright');t.run(1);assert(t.p.u<0&&t.p.r>0)
- t.up('arrowright');t.run(4);near(speed(t.p),25.2,.2)
- t.up('s');t.down('w');t.run(1.2);assert(t.p.u>0)
-}
-
-// ---- Keys: aliases, opposite keys, taps, reset
-{
+ const r=rig(30)
+ r.down('s');r.until(p=>p.u===0,3);const stopped=r.time
+ r.until(p=>p.u<-.05,2);between(r.time-stopped,.1,.5,'reverse delay')
+ r.run(4);near(r.kmh(),25,2.5,'reverse speed');assert(r.p.drivetrain.gear===-1)
+ r.down('d');r.run(1);assert(r.p.u<0&&r.p.r>0);r.up('d','s');r.down('w');r.run(2.5);assert(r.p.u>0&&r.p.drivetrain.gear>0)
  const t=rig(60)
- t.down('a','arrowleft','w','w');t.up('a');t.run(.1);assert(t.p.steer>0)
- t.down('d');t.run(.4);near(t.p.steer,0)
- t.up('arrowleft');t.run(.1);assert(t.p.steer<0)
- t.d.reset();t.run(.4);near(t.p.steer,0);near(t.p.gas,0)
- const still=rig(0);still.down('a');still.run(1);near(still.p.yaw,still.yaw)
- const tap=rig(60);tap.down('a');tap.up('a');tap.run(.2);assert(tap.p.yaw>tap.yaw)
+ t.down('a','arrowleft');t.up('a');t.run(.15);assert(t.p.steer>0);t.down('d');t.run(.5);near(t.p.steer,0,.01,'opposite keys')
+ t.d.reset();t.run(.6);near(t.p.steer,0,.01,'released keys');near(t.p.gas,0,0,'released throttle')
+ const still=rig();still.down('a');still.run(1);assert(still.p.yaw===still.yaw)
+ const thumb=rig(85).d.sample(1/HZ,t.p,LEVEL,C.radius,{...control({thumbUp:true,center:.65}),src:'hand'})
+ assert(thumb.handbrake&&thumb.steer>.5&&thumb.gas>0)
+ const fist=rig(85).d.sample(1/HZ,t.p,LEVEL,C.radius,{...control({closed:true}),src:'hand'});assert(fist.brake===1&&!fist.handbrake)
 }
-console.log('Reverse and key handling passed')
-
-// ---- Hand control: thumb up pulls the handbrake, whatever the keyboard does
-{
- const t=rig(85)
- const c=t.d.sample(1/120,t.p,LEVEL,C.radius,{...control({thumbUp:true,center:.65}),src:'hand'})
- assert(c.handbrake&&c.steer>.5&&c.gas>0)
- const brake=t.d.sample(1/120,t.p,LEVEL,C.radius,{...control({closed:true}),src:'hand'})
- assert(brake.brake===1&&!brake.handbrake)
-}
+console.log('Coasting, standing still, reverse and keys passed')
 
 // ---- The result does not depend on the display
 {
+ const keys={12:['w',1],60:['a',1],108:[' ',1],140:[' ',0],200:['a',0],210:['d',1],240:['s',1],262:['s',0],300:['d',0]}
  const play=(map,fps)=>{
-  const t=rig(95,map),keys={12:['w',1],60:['a',1],108:[' ',1],120:[' ',0],200:['a',0],210:['d',1],240:['s',1],252:['s',0],300:['d',0]}
+  const r=rig(95,{map})
   let n=0
-  const step=h=>{const e=keys[n++];if(e)t.d.event(e[0],!!e[1]);return t.step(h)}
-  for(let i=0;i<fps*3;i++)t.clock.advance(1/fps,step)
-  return [t.p.x,t.p.z,t.p.u,t.p.v,t.p.yaw,t.p.r]
+  const step=h=>{const e=keys[n++];if(e)r.d.event(e[0],!!e[1]);return r.step(h)}
+  for(let i=0;i<fps*3;i++)r.clock.advance(1/fps,step)
+  const {x,z,u,v,yaw,r:turn,heave,roll}=r.p
+  return [x,z,u,v,yaw,turn,heave,roll,r.p.drivetrain.rpm]
  }
  for(const map of [pad,...MAPS]){
   const base=play(map,120)
-  for(const fps of [15,20,30,60,90,144,240])assert.deepEqual(play(map,fps),base)
+  for(const fps of [15,30,60,90,144,240])assert.deepEqual(play(map,fps),base)
  }
- console.log('Same drive at 15 to 240 frames a second on every map')
 }
 
-// ---- Shoulder, barrier and car contact
+// ---- Shoulder, kerb, barrier, cars
 {
- const t=rig(120)
- t.p.shoulder=true;t.p.loc.lat=9;t.down('w','a');t.run(1.5)
- assert(t.p.off&&!t.p.drifting&&Math.abs(slip(t.p))<12)
- t.down(' ');t.run(.12);t.up(' ');t.run(2);between(Math.abs(slip(t.p)),12,38,'slide on the shoulder')
- t.up('a');t.run(1.2);assert(Math.abs(slip(t.p))<3)
- const road=stopFrom(100,'s'),dirt=rig(100)
- dirt.p.shoulder=true;dirt.p.loc.lat=9;dirt.down('s');dirt.until(p=>speed(p)<.01,8)
- assert(dirt.time>road.time*1.3)
- const wall=rig(160,MAPS[2]);wall.down('w','a');wall.run(2)
- assert(wall.impact>0&&Math.abs(wall.p.loc.lat)<=T.WALL-1.35+.001)
- const a=rig(110),rival=new Rival(0);rival.reset(3,0);collide(a.p,[rival])
- assert(a.p.hit>0&&a.p.u<110/3.6&&rival.u>0)
- console.log('Shoulder, barrier and car contact passed')
+ const road=stop(100,'s'),dirt=rig(100,{lat:9});dirt.down('s');dirt.until(p=>p.u===0,8)
+ assert(dirt.distance>road.distance*1.25,'the shoulder has less grip')
+ const shake=lat=>{const r=rig(120,{lat});let least=1e9,most=0;r.down('w');r.run(1.5,p=>{const load=p.wheels[1].load;if(r.time>.4){least=Math.min(least,load);most=Math.max(most,load)}});return most-least}
+ assert(shake(9)>3*shake(0),'the shoulder shakes the car')
+ T.setMap(MAPS[1])
+ const corner=Array.from({length:T.N},(_,i)=>i).find(i=>[0,3,6,9].every(k=>Math.abs(T.K[T.idx(i+k)])>.005))
+ const kerb=rig(60,{map:MAPS[1],s:corner*T.STEP+3,lat:6.6});let drums=0;kerb.run(.3,p=>{drums+=p.kerb});assert(drums>10,'the kerb is felt')
+ const wall=rig(160,{map:MAPS[2]});let impact=0;wall.down('w','a');wall.run(2.5,p=>{impact=Math.max(impact,p.hit)})
+ assert(impact>0&&Math.abs(wall.p.loc.lat)<=T.WALL-1.35+.001&&wall.kmh()>30)
+ const a=rig(110),rival=new Rival(0);rival.reset(3,0);collide(a.p,[rival]);assert(a.p.hit>0&&a.p.u<110/3.6&&rival.u>0)
+ // Countdown: the car waits on the brake, then goes at once.
+ const grid=rig(0);for(let i=0;i<HZ*3;i++)advanceCar(grid.p,{gas:0,brake:1,steer:0,level:75},[],[],true,true);assert(grid.p.u===0)
+ grid.down('w');grid.run(.3);between(grid.kmh(),2,12,'0.3 s after the start')
 }
-
-// ---- Two simple keyboard drivers against the rivals, one lap of every map.
-// One keeps to grip, the other flicks the car into every corner with Space.
-const limits=m=>{
- const grip=m.grip||1,v=Float32Array.from(T.K,k=>Math.min(C.topSpeed,Math.sqrt(13*grip/Math.max(Math.abs(k),1e-4))))
- for(let n=2*T.N;n>0;n--){const i=T.idx(n);v[i]=Math.min(v[i],Math.sqrt(v[T.idx(n+1)]**2+2*9*grip*T.STEP))}
- return v
-}
-// Steers by where the car is going, not by where the nose points.
-function drive(t,limit){
- const {p,d}=t,key=(k,on)=>{if(on!==d.held.has(k))d.event(k,on)}
- const pace=Math.hypot(p.u,p.v),q=T.at(p.loc.s+8+.45*pace,0),dx=q.x-p.x,dz=q.z-p.z
- const off=T.wrapA(Math.atan2(dx,dz)-p.yaw-Math.atan2(p.v,Math.max(5,p.u)))
- const need=2*Math.sin(off)/Math.hypot(dx,dz)*pace-p.travelTurn
- const allowed=limit[T.idx(Math.round((p.loc.s+pace*.12)/T.STEP))]
- key('a',need>.06);key('d',need<-.06);key('s',pace>allowed*1.03);key('w',pace<allowed)
-}
-function lap(m,slides){
- const t=rig(0,m,-51),field=Array.from({length:5},(_,i)=>new Rival(i)),limit=limits(m)
- field.forEach((r,i)=>r.reset(-9-i*8.5,i%2?3:-3))
- let hits=0,touching=false,mine=0,sliding=0
- const finish=field.map(()=>0)
- while(!mine||finish.includes(0)){
-  drive(t,limit)
-  if(slides)flickIntoCorner(t)
-  const c=t.d.sample(1/120,t.p,LEVEL,C.radius)
-  advanceCar(t.p,c,field,[],true,true)
-  t.time+=1/120
-  if(t.p.hit>.05&&!touching)hits++
-  touching=t.p.hit>.05
-  sliding+=t.p.drifting/120
-  if(!mine&&t.p.prog>=T.LEN)mine=t.time
-  field.forEach((r,i)=>{if(!finish[i]&&r.prog>=T.LEN)finish[i]=t.time})
-  assert(t.time<240,m.id+': a lap takes too long')
- }
- return {hits,mine,sliding,best:Math.min(...finish),worst:Math.max(...finish)}
-}
-function flickIntoCorner(t){
- const {p,d}=t,corner=Math.abs(T.curvAt(p.loc.s+p.u*.3))>.01
- if(corner&&!p.state.loose&&Math.abs(p.wheel)>.4&&t.time-(t.flicked??-9)>1)t.flicked=t.time
- d.event(' ',t.time-(t.flicked??-9)<.1)
-}
-for(const m of MAPS){
- const grip=lap(m,false),slide=lap(m,true)
- for(const r of [grip,slide]){
-  assert(r.hits<=2,m.id+': '+r.hits+' wall hits')
-  between(r.mine/r.best,.85,1.04,m.id+' lap against the fastest rival')
- }
- assert(slide.sliding>1)
- console.log(m.id.padEnd(7),'grip',grip.mine.toFixed(1)+' s, sliding',slide.mine.toFixed(1)+` s (${slide.sliding.toFixed(0)} s sideways), rivals`,grip.best.toFixed(1),'to',grip.worst.toFixed(1)+' s, wall hits',grip.hits,slide.hits)
-}
-
-// ---- Random keys in traffic
-let seed=42;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-let ticks=0,spent=0
-for(const m of MAPS){
- const t=rig(115,m),field=Array.from({length:5},(_,i)=>new Rival(i))
- field.forEach((r,i)=>r.reset(25+i*9,0))
- for(let i=0;i<3600;i++){
-  if(i%45===0)for(const key of ['w','a','d',' ','s'])t.d.event(key,random()<(key==='w'?.82:.18))
-  const c=t.d.sample(1/120,t.p,LEVEL,C.radius),start=performance.now()
-  advanceCar(t.p,c,field,field,true,true)
-  spent+=performance.now()-start
-  assert([t.p.x,t.p.z,t.p.u,t.p.v,t.p.r,t.p.yaw,...field.map(q=>q.u)].every(Number.isFinite))
-  assert(Math.abs(t.p.loc.lat)<=T.WALL-1.35+.01)
-  ticks++
- }
-}
-console.log('Six-car stress ticks',ticks,'mean physics ms per tick',(spent/ticks).toFixed(4))
+console.log('Display rate, shoulder, kerb, barrier and contact passed')
