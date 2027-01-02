@@ -1,6 +1,7 @@
 // A test track, a car with real keys, and two keyboard drivers. They press and release keys,
 // see the world 0.2 s late and hold a key for at least a tenth of a second.
 import {Player,advanceCar,RaceClock,VEHICLE as C} from '../resources/app/game/js/physics.js'
+import {behindFence} from '../resources/app/game/js/collision.js'
 import {DriverInput} from '../resources/app/game/js/controls.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
 import {cornerSpeed,speedGrip} from '../resources/app/game/js/tyre.js'
@@ -37,6 +38,12 @@ export function rig(kmh=0,{map=pad,s=0,lat=0,level=LEVEL,radius=C.radius,setup=C
  r.kmh=()=>Math.hypot(p.u,p.v)*3.6
  r.slip=()=>Math.hypot(p.u,p.v)<1?0:Math.atan2(p.v,Math.abs(p.u))*deg
  return r
+}
+
+// How far the car's body is behind the fence, in metres. Below 0: it is clear of it.
+export function behind(p){
+ const side=Math.sign(p.loc.lat)||1,sn=Math.sin(p.yaw),cs=Math.cos(p.yaw)
+ return Math.max(...p.hull.spots.map(([ahead,left])=>behindFence(p.x+sn*ahead+cs*left,p.z+cs*ahead-sn*left,side,p.loc.i).depth))
 }
 
 // A path across the road that bends as evenly as it can: wide in, close to the apex, wide out.

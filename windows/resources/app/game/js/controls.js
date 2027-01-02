@@ -58,7 +58,9 @@ export class DriverInput {
     if(!keyboard)return c;
 
     // Delay reverse engagement until the service brake has fully stopped the car.
-    const stopped=down&&!up&&p.u<=0&&Math.abs(p.v)<.3;
+    // Once engaged it stays until the key is up, even where a slope or a fence moves the car.
+    const engaged=this.reverseTime>=p.setup.reverseDelay;
+    const stopped=down&&!up&&(engaged||p.u<=0&&Math.abs(p.v)<.3);
     this.reverseTime=stopped?this.reverseTime+dt:0;
     c.reverse=down&&!up&&(p.u<-.01||this.reverseTime>=p.setup.reverseDelay);
     if(c.reverse)c.brake=0;

@@ -7,7 +7,7 @@ import {ChaseView} from '../resources/app/game/js/chase.js'
 import {EDGE_BLUR} from '../resources/app/game/js/motion.js'
 import * as T from '../resources/app/game/js/track.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
-import {rig,pad,deg,HZ} from './driver.mjs'
+import {behind,rig,pad,deg,HZ} from './driver.mjs'
 const near=(a,b,tol=2e-5)=>assert(Math.abs(a-b)<tol,a+' differs from '+b)
 const between=(x,a,b,what)=>assert(x>=a&&x<=b,`${what}: ${x} is outside ${a} to ${b}`)
 assert(EDGE_BLUR>.115&&EDGE_BLUR<.14)
@@ -48,37 +48,8 @@ for(const [kmh,least,most] of [[60,.3,12],[150,.5,16],[280,1,25]]){
 }
 console.log('Body movement, wheels, marks and smoke passed')
 
-// ---- Barrier
+// ---- Barrier: a fast hit, then the driver steers back. contact.mjs has the rest.
 const p=new Player()
-let count=0
-for(const map of MAPS){
- T.setMap(map)
- for(const side of [-1,1])for(const closing of [-1,0,.05,.3,1,3,7,10,15,30,70]){
-  p.reset(0,0)
-  const i=p.loc.i,tx=T.TX[i],tz=T.TZ[i],nx=-tz*side,nz=tx*side
-  p.loc.lat=side*(T.WALL-1.35+.01)
-  p.setWorldVel(20*tx+closing*nx,20*tz+closing*nz)
-  p.walls()
-  const [x,z]=p.worldVel(),vn=x*nx+z*nz
-  near(Math.abs(p.loc.lat),T.WALL-1.35)
-  near(x*tx+z*tz,20*(1-Math.min(.35,Math.max(0,closing)*.025)))
-  if(closing>0){
-   assert(vn<0&&vn>=-2.40001&&Math.abs(vn)<closing)
-   if(closing>=2.5)near(vn,-Math.min(2.4,.24*closing))
-  }else near(vn,closing)
-  if(closing<=.35)near(p.wallPulse,0)
-  else{
-   near(p.wallSide,side)
-   assert(p.suspension.rollRate*side>0,'the body leans towards the barrier')
-   p.wallAge=.06
-   p.loc.lat=side*(T.WALL-1.35+.01)
-   p.setWorldVel(20*tx+closing*nx,20*tz+closing*nz)
-   if(closing<10){p.walls();near(p.wallAge,.06)}
-  }
-  count++
- }
-}
-console.log('Boundary checks on all tracks, both sides',count)
 T.setMap(pad)
 for(const dir of [-1,1]){
  p.reset(0,0,193/3.6);p.gas=1;p.prog=0
@@ -88,7 +59,7 @@ for(const dir of [-1,1]){
   const steer=i<130?0:impact?-dir:i<184?dir:0
   advanceCar(p,{gas:1,steer,src:'keys',brake:0,level:75},[],[],true,true)
   impact=Math.max(impact,p.wallPulse)
-  assert(Math.abs(p.loc.lat)<=T.WALL-1.35+.00001)
+  assert(behind(p)<.01)
   assert(dir*p.loc.lat>-.01)
   back=impact>0&&Math.abs(p.loc.lat)<T.HALF-1
  }

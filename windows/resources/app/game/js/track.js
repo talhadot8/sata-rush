@@ -1,7 +1,7 @@
 // The circuit: a closed spline sampled every ~3 m, plus everything that asks "where am I on it".
 import * as T from 'three';
 import { cornerSpeed } from './tyre.js';
-export const HALF = 7, WALL = 11.6;
+export const HALF = 7, WALL = 11.6, FENCE = WALL - .07; // FENCE: the face of the steel rail, which bulges towards the road
 export let map, LEN, N, STEP, X, Z, Y, TX, TZ, K, VMAX, YAW;
 // A path is { length, point(distance) -> [x, z, tangentX, tangentZ] }.
 function flowing(pts) {

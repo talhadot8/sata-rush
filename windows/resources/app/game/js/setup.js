@@ -16,6 +16,17 @@ export const VEHICLE=Object.freeze({
   wheelInertia:1.7,               // kg m2, one wheel with its tyre and brake disc
   gravity:9.81,
 
+  // ---- Body and what it hits
+  // The car from above: [m ahead of the centre of gravity, half width], from nose to tail. cars.js has those of the other cars.
+  outline:Object.freeze([[2.42,.85],[2,1.12],[-1.7,1.13],[-1.94,1.07]]),
+  contact:Object.freeze({
+    fenceBounce:.12,              // share of the speed into a fence that comes back
+    fenceFriction:.1,             // higher: a scrape costs more speed, and the nose digs in from a smaller angle
+    carBounce:.2, carFriction:.2, // against another car
+    inertia:1.8,                  // times the inertia above, in a hit only. Higher: a hit turns the car less
+    noseTurn:1.6, noseGrip:25     // rad/s and rad/s2. Steering with the throttle on drags a nose that stands against a fence along it
+  }),
+
   // ---- Tyres
   tyre:Object.freeze({
     frontGrip:1.75,               // friction at the best slip, normal load

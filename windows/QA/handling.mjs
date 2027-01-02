@@ -7,7 +7,7 @@ import {engineTorque} from '../resources/app/game/js/drivetrain.js'
 import {control} from '../resources/app/game/js/hand.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
 import * as T from '../resources/app/game/js/track.js'
-import {rig,pad,deg,HZ,LEVEL,driftPeople,drift} from './driver.mjs'
+import {behind,rig,pad,deg,HZ,LEVEL,driftPeople,drift} from './driver.mjs'
 const between=(x,a,b,what)=>assert(x>=a&&x<=b,`${what}: ${x} is outside ${a} to ${b}`)
 const near=(a,b,tol,what)=>between(a,b-tol,b+tol,what)
 const g=C.gravity,sides=[['a','d',1],['d','a',-1]]
@@ -271,7 +271,7 @@ console.log('Coasting, standing still, reverse and keys passed')
  const corner=Array.from({length:T.N},(_,i)=>i).find(i=>[0,3,6,9].every(k=>Math.abs(T.K[T.idx(i+k)])>.005))
  const kerb=rig(60,{map:MAPS[1],s:corner*T.STEP+3,lat:6.6});let drums=0;kerb.run(.3,p=>{drums+=p.kerb});assert(drums>10,'the kerb is felt')
  const wall=rig(160,{map:MAPS[2]});let impact=0;wall.down('w','a');wall.run(2.5,p=>{impact=Math.max(impact,p.hit)})
- assert(impact>0&&Math.abs(wall.p.loc.lat)<=T.WALL-1.35+.001&&wall.kmh()>30)
+ assert(impact>0&&behind(wall.p)<.01&&wall.kmh()>30)
  const a=rig(110),rival=new Rival(0);rival.reset(3,0);collide(a.p,[rival]);assert(a.p.hit>0&&a.p.u<110/3.6&&rival.u>0)
  // Countdown: the car waits on the brake, then goes at once.
  const grid=rig(0);for(let i=0;i<HZ*3;i++)advanceCar(grid.p,{gas:0,brake:1,steer:0,level:75},[],[],true,true);assert(grid.p.u===0)

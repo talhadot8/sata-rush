@@ -93,7 +93,17 @@ formula:{name:'F2 single-seater',paint:0x8491a8,drive:{
 
 - Metres, nose towards +Z, left side towards +X, tyres on y = 0, wheels near z = 1.485 and -1.315. Keep it below 70,000 triangles and 2 MB, without textures.
 - Objects: `body`, `wheelFL`, `wheelFR`, `wheelRL` and `wheelRR`, and if you like `hubFL` to `hubRR` for parts that steer but do not spin. Wheels and hubs have their origin in the middle of the wheel and stand in their place.
+- `outline` in its line of `cars.js` is the car from above, as `[metres ahead of the centre of gravity, half width]` from nose to tail. It is what hits fences and cars. Without one the car has the size of the Concept GT.
 - The materials `Body` and `Paint 2` take the two paint colours. `Glass` and `Tireside` also come from `car.js`. Any other material keeps its own colour. Give it the extra `{"light":"brake"}` or `{"light":"head"}` and it lights up.
+
+### Fences and hits
+
+`collision.js` treats the car's whole outline and the steel rail as solid. A spot that touches is moved out and stopped there, so the car slides along and turns by itself. The `contact` group in `setup.js` sets how that feels:
+
+- `fenceFriction`: higher costs more speed in a scrape, and the nose digs in from a smaller angle.
+- `fenceBounce`, `carBounce`: how much of the hit comes back.
+- `inertia`: higher, and a hit turns the car less.
+- `noseTurn`: with the throttle on, steering drags a nose that stands against a fence along it. 0 switches that off, and then only reverse gets you away from a head-on stop.
 
 Track grip: Glacier Ring 0.84, Harbour Lights 0.94, Frostwood 0.87, others 1. Off the road it is multiplied by 0.6.
 
@@ -110,6 +120,7 @@ From the `windows` folder, with Node 24 or newer, `npm test` runs all of these:
 - `QA/cars.mjs`: every value of a car counts for that car and no other, and the shared setup drives as recorded. After a change in `setup.js`, run it with `record` and paste the new numbers.
 - `QA/laps.mjs`: a keyboard driver on all maps alone and against the rivals, then random keys.
 - `QA/layouts.mjs`: every circuit has smooth and varied corners, gentle slopes and room between its parts.
-- `QA/motion.mjs`: body movement, marks, barrier contact and camera.
+- `QA/motion.mjs`: body movement, marks and camera.
+- `QA/contact.mjs`: fences and cars are solid. No car gets into a fence on any circuit, gets stuck there or gains speed from a hit, and reverse works on slopes.
 
 The test drivers press keys, see the world 0.2 s late and hold a key for at least 0.09 s. Sound, webcam control and real LAN machines need checking by hand.

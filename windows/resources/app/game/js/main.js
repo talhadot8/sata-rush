@@ -319,7 +319,7 @@ function simulate(dt) {
 }
 let shake = 0; const col = [.42, .33, .3], dust = [.36, .27, .18];
 const local = (x, z) => { const s = Math.sin(player.yaw), c = Math.cos(player.yaw); return [player.x + s * z + c * x, player.z + c * z - s * x]; };
-function sparks() { const sd = -(player.hitSide || 1), [x, z] = local(sd * 1.1, .8), [vx, vz] = player.worldVel(); for (let i = 0; i < 9; i++) fx.add(x, player.y + .5, z, vx * .6 + (Math.random() - .5) * 6, 1 + Math.random() * 3, vz * .6 + (Math.random() - .5) * 6, .35 + Math.random() * .3, .05, [7, 3.6, 1.2], 1, true); }
+function sparks() { const [ahead, left] = player.hitSpot, [x, z] = local(left, ahead), [vx, vz] = player.worldVel(); for (let i = 0; i < 9; i++) fx.add(x, player.y + .5, z, vx * .6 + (Math.random() - .5) * 6, 1 + Math.random() * 3, vz * .6 + (Math.random() - .5) * 6, .35 + Math.random() * .3, .05, [7, 3.6, 1.2], 1, true); }
 
 // ---- Camera and drawing
 const V = new T.Vector3(), LK = new T.Vector3(), view = new ChaseView(); let fov = 60;
