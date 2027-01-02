@@ -2,6 +2,8 @@
 import * as TR from './track.js';
 import { VEHICLE } from './setup.js';
 import { driveForce } from './drivetrain.js';
+import { Hull, hitCar } from './collision.js';
+import { carSetup, knownCar } from './cars.js';
 export { VEHICLE } from './setup.js';
 export { Player } from './vehicle.js';
 export { wheelAngle } from './steering.js';
@@ -38,22 +40,44 @@ export class Rival {
     this.yaw = TR.yawAt(this.s) - Math.atan2(this.lv, Math.max(this.u, 6));
   }
 }
-// Player against rivals, solved along the track's own axes.
-export function collide(p, rivals) {
-  for (const o of rivals) {
-    const ds = (((p.prog - o.prog) % TR.LEN) + 1.5 * TR.LEN) % TR.LEN - TR.LEN / 2, dl = p.loc.lat - o.lat;
-    const ps = 4.35 - Math.abs(ds), pl = 2.15 - Math.abs(dl); if (ps <= 0 || pl <= 0) continue;
-    const i = p.loc.i, tx = TR.TX[i], tz = TR.TZ[i]; let [vx, vz] = p.worldVel();
-    if (ps < pl) { const sg = Math.sign(ds) || 1; p.x += tx * sg * ps * .7; p.z += tz * sg * ps * .7; o.s -= sg * ps * .3; o.prog -= sg * ps * .3;
-      const vt = vx * tx + vz * tz, rel = vt - o.u; if (rel * sg < 0) { vx -= tx * rel * .75; vz -= tz * rel * .75; o.u = Math.max(0, o.u + rel * .5); p.hit = Math.max(p.hit, Math.min(1, Math.abs(rel) / 12)); } }
-    else { const sg = Math.sign(dl) || 1, nx = -tz * sg, nz = tx * sg; p.x += nx * pl * .6; p.z += nz * pl * .6; o.lat -= sg * pl * .4;
-      const vn = vx * nx + vz * nz; if (vn < 0) { vx -= nx * vn * 1.2; vz -= nz * vn * 1.2; o.lv -= sg * 1.5; p.hit = Math.max(p.hit, Math.min(.8, -vn / 6)); } }
-    p.setWorldVel(vx, vz);
+// Player against the other cars. Those stay on their line: a hit changes their pace and pushes them aside, but never spins them.
+const NEAR=12; // m along the track, longer than any two cars
+const hulls=new Map();
+function hullOf(car){
+  const {outline}=carSetup(knownCar(car.vehicle));
+  if(!hulls.has(outline))hulls.set(outline,new Hull(outline));
+  return hulls.get(outline);
+}
+export function collide(p,rivals){
+  for(const o of rivals){
+    const gap=(((p.prog-o.prog)%TR.LEN)+1.5*TR.LEN)%TR.LEN-TR.LEN/2;
+    if(Math.abs(gap)>NEAR)continue;
+
+    const {x,z}=TR.at(o.prog,o.lat),hull=hullOf(o);
+    if(Math.hypot(x-p.x,z-p.z)>hull.reach+p.hull.reach)continue;
+
+    // 1. Solve the contact in the world.
+    const yaw=TR.yawAt(o.prog),tx=Math.sin(yaw),tz=Math.cos(yaw);
+    const contact=hitCar(p,{hull,x,z,yaw:o.yaw,mass:M,vx:tx*o.u-tz*o.lv,vz:tz*o.u+tx*o.lv});
+    if(!contact)continue;
+
+    // 2. Give the other car its share along the track and across it.
+    const {nx,nz,depth,closing,vx,vz,spot}=contact;
+    o.u=Math.max(0,vx*tx+vz*tz);
+    o.lv=clamp(vz*tx-vx*tz,-6,6);
+    const along=(nx*tx+nz*tz)*depth*.4;
+    o.s+=along;o.prog+=along;
+    o.lat+=(nz*tx-nx*tz)*depth*.4;
+
+    // 3. Move the player the rest of the way, but not through a fence.
+    p.x-=nx*depth*.6;p.z-=nz*depth*.6;
+    p.feelHit(closing/10,spot);
     const oldS=p.loc.s;
-    p.loc = TR.locate(p.x, p.z, p.loc.i);
+    p.loc=TR.locate(p.x,p.z,p.loc.i);
+    p.walls();
     const correction=p.loc.s-oldS;
     p.prog+=correction-TR.LEN*Math.round(correction/TR.LEN);
-    p.walls();p.y=TR.heightAt(p.loc.s);
+    p.y=TR.heightAt(p.loc.s);
   }
 }
 

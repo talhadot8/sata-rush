@@ -48,7 +48,7 @@ samples.forEach((drive,i)=>drive.forEach((state,j)=>state.forEach((v,k)=>assert(
 console.log('The shared setup drives as recorded')
 
 // ---- Every value counts for the car that has it
-const SHARED=['hz','substeps','rivals','radius'] // the clock, the computer's cars and the driver's slider
+const SHARED=['hz','substeps','rivals','radius','outline','contact'] // the clock, the computer's cars, the driver's slider, and what needs something to hit: contact.mjs
 const RARE=['engine.clutchGrip','gearbox.spinning'] // only in moments these drives do not have
 const isGroup=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)
 const leaves=(group,path=[])=>Object.entries(group).flatMap(([key,value])=>SHARED.includes(key)?[]:isGroup(value)?leaves(value,[...path,key]):[[...path,key]])

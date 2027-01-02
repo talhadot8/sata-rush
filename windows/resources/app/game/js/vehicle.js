@@ -5,9 +5,10 @@ import { VEHICLE } from './setup.js';
 import { Wheel, speedGrip } from './tyre.js';
 import { Suspension } from './suspension.js';
 import { Drivetrain } from './drivetrain.js';
+import { Hull, hitFence } from './collision.js';
 import { offRoad, onKerb, verticalBend } from './road.js';
 import { blend, follow, turnHands, steeringRange, frontWheelTarget, wheelAngle } from './steering.js';
-const PARKED=.05, CREEP=.7;
+const PARKED=.05, CREEP=.7, MOST_SHOVE=30; // m/s, m/s, m/s2
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 // What the renderer interpolates between two ticks.
 const POSE=['x','y','z','yaw','frontRotation','rearRotation','heave','pitch','roll','rideFL','rideFR','rideRL','rideRR'];
@@ -23,6 +24,7 @@ export class Player {
   use(setup){
     const {frontArm,rearArm}=setup,half=setup.trackWidth/2;
     this.setup=setup;
+    this.hull=new Hull(setup.outline);
     this.wheels=[new Wheel(setup,frontArm,half),new Wheel(setup,frontArm,-half),new Wheel(setup,-rearArm,half),new Wheel(setup,-rearArm,-half)];
     this.suspension=new Suspension(setup,this.wheels);
     this.drivetrain=new Drivetrain(setup,this.wheels[2],this.wheels[3]);
@@ -31,7 +33,7 @@ export class Player {
     Object.assign(this,TR.at(s,lat),{yaw:TR.yawAt(s),u:speed,v:0,r:0,beta:0,travelTurn:0,sliding:0,bite:0,dive:0,wheel:0,hands:{at:0,rate:0},steer:0,
       gas:0,brake:0,handbrake:0,ax:0,ay:0,push:0,side:0,
       smoke:0,slip:0,lockup:0,wheelSpin:1,drifting:false,kerb:0,thump:0,
-      wallAge:1,wallPulse:0,wallSide:0,hit:0,off:false,stuck:0,wrong:0,
+      wallAge:1,wallPulse:0,wallSide:0,hit:0,hitSpot:null,shoveU:0,shoveV:0,off:false,stuck:0,wrong:0,
       frontRotation:0,rearRotation:0});
     this.loc=TR.locate(this.x,this.z);
     for(const wheel of this.wheels)wheel.reset(speed);
@@ -86,7 +88,8 @@ export class Player {
   }
   pedals(h,c){
     const V=this.setup;
-    const opposing=(c.reverse&&this.u>0)||(c.gas>0&&this.u<-.05);
+    // A slope or a fence may push the car a little the other way. That is not a reason to brake.
+    const opposing=(c.reverse&&this.u>CREEP)||(c.gas>0&&this.u<-CREEP);
     const braking=opposing||c.brake>0;
     const pedal=braking?0:c.reverse?1:c.gas||0;
     const rolling=Math.hypot(this.u,this.v);
@@ -206,7 +209,8 @@ export class Player {
   // without it, catching the car is up to the driver.
   assist(h,ax,ay,speed){
     const {assist:A,slide}=this.setup,fast=blend(this.u,4,10);
-    const travelTurn=(ay*this.u-ax*this.v)/Math.max(1,speed*speed);
+    // A fence turns the travel too. Without its part this would steer the nose back into the rail.
+    const travelTurn=((ay+this.shoveV)*this.u-(ax+this.shoveU)*this.v)/Math.max(1,speed*speed);
     this.travelTurn+=(travelTurn-this.travelTurn)*(1-Math.exp(-h*10));
     const beyond=Math.max(0,Math.abs(this.beta)-A.brakeAngle)*Math.sign(this.beta);
     const stability=this.stability();
@@ -256,37 +260,43 @@ export class Player {
     this.x+=(sn*this.u+cs*this.v)*h;
     this.z+=(cs*this.u-sn*this.v)*h;
     TR.locate(this.x,this.z,L.i,L);
-    this.walls();
+    this.shoveU=this.shoveV=0;
+    this.walls(h);
     this.y=TR.heightAt(L.s);
   }
   setWorldVel(vx, vz) { const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); this.u = vx * sn + vz * cs; this.v = vx * cs - vz * sn; }
   worldVel() { const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); return [sn * this.u + cs * this.v, cs * this.u - sn * this.v]; }
-  walls() {
-    const lim = TR.WALL - 1.35, L = this.loc; if (Math.abs(L.lat) <= lim) return;
-    const side = Math.sign(L.lat), over = Math.abs(L.lat) - lim, i = L.i, nx = -TR.TZ[i] * side, nz = TR.TX[i] * side;
-    this.x -= nx * over; this.z -= nz * over; L.lat = lim * side;
-    let [vx, vz] = this.worldVel(); const vn = vx * nx + vz * nz;
-    if (vn > 0) {
-      // Preserve tangential scrub. Return a small fraction of closing speed
-      // into the track, capped so a hard hit cannot fling the car across it.
-      const f = 1 - Math.min(.35, vn * .025);
-      const rebound = Math.min(2.4, vn*(.08+.16*blend(vn,.25,2.5)));
-      vx=(vx-nx*vn)*f-nx*rebound;
-      vz=(vz-nz*vn)*f-nz*rebound;
-      // Avoid repeated suspension kicks when sliding against one wall.
-      if(vn>.35 && (this.wallAge>.32 || side!==this.wallSide || vn>this.wallPulse*11+1)){
-        this.wallPulse=Math.min(1,vn/7);
-        this.wallSide=side;
-        this.wallAge=0;
-        this.suspension.strike(side,this.wallPulse);
-      }
-      this.hit = Math.max(this.hit, Math.min(1, vn / 9)); this.hitSide = side;
-      // Absorb normal velocity at the barrier without snapping yaw to the track.
-      // An oblique strike at the leading corner also imparts angular impulse.
-      const angle=TR.wrapA(this.yaw-TR.yawAt(L.s));
-      const {setup}=this,arm=clamp(Math.sin(angle)*Math.cos(angle)*3,-1,1);
-      this.r=this.r*.4-arm*Math.min(1.25,vn*setup.mass*setup.frontArm/setup.inertia);
-      this.setWorldVel(vx,vz);
+  // Fences are solid, see collision.js.
+  walls(h=1/(this.setup.hz*this.setup.substeps)){
+    const {u,v}=this,contact=hitFence(this);
+    if(!contact)return;
+
+    const {closing,side,spot}=contact;
+    TR.locate(this.x,this.z,this.loc.i,this.loc);
+    if(!spot)return;
+
+    this.shoveU=clamp((this.u-u)/h,-MOST_SHOVE,MOST_SHOVE);
+    this.shoveV=clamp((this.v-v)/h,-MOST_SHOVE,MOST_SHOVE);
+    if(spot[0]>1)this.turnNose(h);
+
+    // Avoid repeated suspension kicks when sliding against one fence.
+    if(closing>.35&&(this.wallAge>.32||side!==this.wallSide||closing>this.wallPulse*11+1)){
+      this.wallPulse=Math.min(1,closing/7);
+      this.wallSide=side;
+      this.wallAge=0;
+      this.suspension.strike(side,this.wallPulse);
     }
+    this.feelHit(closing/9,spot);
+  }
+  // Front wheels that cannot roll forwards do not steer, so a car that stands with its nose against a fence would stay there.
+  turnNose(h){
+    const {noseTurn,noseGrip}=this.setup.contact;
+    const wanted=-this.wheel*noseTurn*this.gas*(1-blend(Math.hypot(this.u,this.v),4,9)),missing=wanted-this.r;
+    if(missing*wanted>0)this.r+=clamp(missing,-noseGrip*h,noseGrip*h);
+  }
+  // hardness from 0 to 1. spot: where on the car, metres ahead and to the left.
+  feelHit(hardness,spot){
+    if(hardness>this.hit)this.hitSpot=spot;
+    this.hit=Math.max(this.hit,Math.min(1,hardness));
   }
 }

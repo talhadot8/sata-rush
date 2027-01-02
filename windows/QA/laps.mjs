@@ -5,7 +5,7 @@ import {performance} from 'node:perf_hooks'
 import {advanceCar,Rival,VEHICLE as C} from '../resources/app/game/js/physics.js'
 import {MAPS} from '../resources/app/game/js/maps.js'
 import * as T from '../resources/app/game/js/track.js'
-import {rig,racingLine,GripDriver,HZ,LEVEL} from './driver.mjs'
+import {behind,rig,racingLine,GripDriver,HZ,LEVEL} from './driver.mjs'
 
 const grid=i=>[-9-i*8.5,i%2?3:-3]
 function lap(map,line,field){
@@ -54,7 +54,7 @@ for(const map of MAPS){
   for(const rival of field)rival.step(1/HZ,field,r.p,true)
   const {p}=r
   assert([p.x,p.y,p.z,p.u,p.v,p.r,p.yaw,p.heave,p.pitch,p.roll,p.drivetrain.rpm,...p.wheels.flatMap(w=>[w.load,w.omega,w.forceX,w.forceY,w.height])].every(Number.isFinite),map.id)
-  assert(Math.abs(p.loc.lat)<=T.WALL-1.35+.01&&Math.abs(p.roll)<.2&&Math.abs(p.pitch)<.2&&Math.abs(p.heave)<.3,`${map.id}: roll ${p.roll}, pitch ${p.pitch}, heave ${p.heave}`)
+  assert(behind(p)<.02&&Math.abs(p.roll)<.2&&Math.abs(p.pitch)<.2&&Math.abs(p.heave)<.3,`${map.id}: roll ${p.roll}, pitch ${p.pitch}, heave ${p.heave}`)
   ticks++
  }
 }
