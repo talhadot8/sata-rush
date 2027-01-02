@@ -3,7 +3,6 @@
 import * as TR from './track.js';
 const STEPS=6;       // rounds of solving for spots that touch at the same time
 const SPACING=.6;    // m between two spots on the outline, so a bent rail cannot slip in between
-const NEARBY=4;      // track samples from the car to any spot on it, also where the inside of a hairpin packs them closer
 const BEND=.1;       // m a straight piece of rail cuts a corner, at most
 const HARD=1;        // m/s. Slower contacts do not bounce, so a car leaning on a rail lies still against it
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -26,16 +25,23 @@ const placed=(points,x,z,yaw)=>{
   return points.map(([ahead,left])=>[x+sn*ahead+cs*left,z+cs*ahead-sn*left]);
 };
 
-// How far a point is behind the rail on one side (1: right), and the direction away from the road there.
-const place={};
+// How far a point is behind the rail on one side (1: right), and the distance along the track there.
+// hint: a track sample close by. The result is one object, filled again by every call.
+const found={depth:0,s:0};
+const squared=(x,z,i)=>(TR.X[i]-x)**2+(TR.Z[i]-z)**2;
 export function behindFence(x,z,side,hint){
-  const {i,s}=TR.locate(x,z,hint,place,NEARBY);
-  const from=TR.idx(s<i*TR.STEP?i-1:i),to=TR.idx(from+1),out=side*TR.FENCE;
+  // 1. Walk to the closest sample.
+  let i=hint,best=squared(x,z,i);
+  for(const way of [1,-1])for(let n=TR.idx(i+way),d=squared(x,z,n);d<best;n=TR.idx(n+way),d=squared(x,z,n)){best=d;i=n}
+
+  // 2. Measure from the straight piece of rail beside the point.
+  const along=(x-TR.X[i])*TR.TX[i]+(z-TR.Z[i])*TR.TZ[i];
+  const from=along<0?TR.idx(i-1):i,to=TR.idx(from+1),out=side*TR.FENCE;
   const fromX=TR.X[from]-TR.TZ[from]*out,fromZ=TR.Z[from]+TR.TX[from]*out;
-  const alongX=TR.X[to]-TR.TZ[to]*out-fromX,alongZ=TR.Z[to]+TR.TX[to]*out-fromZ;
-  const depth=side*(alongX*(z-fromZ)-alongZ*(x-fromX))/Math.hypot(alongX,alongZ);
-  const yaw=TR.yawAt(s);
-  return {depth,nx:-Math.cos(yaw)*side,nz:Math.sin(yaw)*side};
+  const railX=TR.X[to]-TR.TZ[to]*out-fromX,railZ=TR.Z[to]+TR.TX[to]*out-fromZ;
+  found.depth=side*(railX*(z-fromZ)-railZ*(x-fromX))/Math.hypot(railX,railZ);
+  found.s=i*TR.STEP+along;
+  return found;
 }
 
 // One impulse per spot, several rounds. n points out of the car. other: {mass, vx, vz} when the thing it hits can move.
@@ -81,11 +87,17 @@ export function hitFence(p){
   if(Math.abs(lat)+hull.reach+BEND<=TR.FENCE)return null;
 
   // 1. Which spots of the body are behind the rail?
-  const side=Math.sign(lat),touching=[];
-  placed(hull.spots,p.x,p.z,p.yaw).forEach(([x,z],k)=>{
-    const {depth,nx,nz}=behindFence(x,z,side,i);
-    if(depth>0)touching.push({ax:x-p.x,az:z-p.z,nx,nz,depth,spot:hull.spots[k]});
-  });
+  const side=Math.sign(lat),touching=[],sn=Math.sin(p.yaw),cs=Math.cos(p.yaw),clear=(TR.FENCE-BEND)**2;
+  for(const spot of hull.spots){
+    const ax=sn*spot[0]+cs*spot[1],az=cs*spot[0]-sn*spot[1],x=p.x+ax,z=p.z+az;
+    if(squared(x,z,i)<clear)continue; // this close to the middle of the road it cannot touch
+
+    const {depth,s}=behindFence(x,z,side,i);
+    if(depth<=0)continue;
+
+    const yaw=TR.yawAt(s);
+    touching.push({ax,az,nx:-Math.cos(yaw)*side,nz:Math.sin(yaw)*side,depth,spot});
+  }
   if(!touching.length)return null;
 
   // 2. Move the car out, the deepest spot first.

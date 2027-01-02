@@ -90,19 +90,19 @@ function closestOfAll(x, z) {
 
   return closest;
 }
-function closestNear(x, z, hint, reach) {
+function closestNear(x, z, hint) {
   let best = Infinity, closest = 0;
 
-  for (let n = hint - reach; n <= hint + reach; n++) {
+  for (let n = hint - 14; n < hint + 15; n++) {
     const i = idx(n), d = (X[i] - x) ** 2 + (Z[i] - z) ** 2;
     if (d < best) { best = d; closest = i; }
   }
 
   return closest;
 }
-// Closest place on the track. hint = sample index from last time (-1 searches everything), reach = samples to look at on each side of it.
-export function locate(x, z, hint = -1, out = {}, reach = 14) {
-  const b = hint < 0 ? closestOfAll(x, z) : closestNear(x, z, hint, reach);
+// Closest place on the track. hint = sample index from last time (-1 searches everything).
+export function locate(x, z, hint = -1, out = {}) {
+  const b = hint < 0 ? closestOfAll(x, z) : closestNear(x, z, hint);
   const dx = x - X[b], dz = z - Z[b], along = dx * TX[b] + dz * TZ[b];
   out.i = b;
   out.s = b * STEP + along;
